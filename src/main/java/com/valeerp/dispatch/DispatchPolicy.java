@@ -16,8 +16,8 @@ public class DispatchPolicy {
     private final Duration locationFreshness;
 
     public DispatchPolicy(
-            @Value("${valeerp.dispatch.location-interval}") String locationInterval,
-            @Value("${valeerp.dispatch.location-freshness}") String locationFreshness) {
+            @Value("${valeerp.dispatch.location-interval:PT30S}") String locationInterval,
+            @Value("${valeerp.dispatch.location-freshness:PT5M}") String locationFreshness) {
         this.locationInterval = parse(locationInterval, "valeerp.dispatch.location-interval");
         this.locationFreshness = parse(locationFreshness, "valeerp.dispatch.location-freshness");
     }
