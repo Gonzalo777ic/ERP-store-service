@@ -21,7 +21,9 @@ public class LocalPriceListRefService {
     }
 
     public List<LocalPriceListRef> list() {
-        return repository.findAll();
+        return repository.findAll().stream()
+                .filter(ref -> !ref.isRetired())
+                .toList();
     }
 
     public LocalPriceListRef require(Long id) {
