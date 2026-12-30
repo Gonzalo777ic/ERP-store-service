@@ -2,6 +2,7 @@ package com.valeerp.crm;
 
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.DomainExceptionHandler;
+import com.valeerp.notification.CommercialNotifications;
 import com.valeerp.kernel.TimeProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -16,10 +17,13 @@ public class CrmActivityService {
     private final CrmActivityRepository activityRepository;
     private final CrmOpportunityService opportunityService;
     private final TimeProvider timeProvider;
+    private final CommercialNotifications notifications;
 
     public CrmActivityService(CrmActivityRepository activityRepository,
                               CrmOpportunityService opportunityService,
-                              TimeProvider timeProvider) {
+                              TimeProvider timeProvider,
+                              CommercialNotifications notifications) {
+        this.notifications = notifications;
         this.activityRepository = activityRepository;
         this.opportunityService = opportunityService;
         this.timeProvider = timeProvider;
@@ -64,13 +68,34 @@ public class CrmActivityService {
                 request.dueAt(),
                 timeProvider.now()
         );
-        return activityRepository.save(activity);
+        activity.changeReminder(request.reminderAt());
+        activity.assignTo(request.assigneeUserId());
+        return saveAssigned(activity, null);
     }
 
     @Transactional
     public CrmActivity reschedule(Long id, ActivityUpdateRequest request) {
         CrmActivity activity = require(id);
+        Long previous = activity.getAssigneeUserId();
         activity.reschedule(request.subject(), request.notes(), request.dueAt());
+        activity.changeReminder(request.reminderAt());
+        if (request.assigneeUserId() != null) {
+            activity.assignTo(request.assigneeUserId());
+        }
+        return saveAssigned(activity, previous);
+    }
+
+    private CrmActivity saveAssigned(CrmActivity activity, Long previous) {
+        CrmActivity saved = activityRepository.save(activity);
+        notifications.crmActivityAssigned(saved.getId(), saved.getOpportunityId(), saved.getSubject(), previous,
+                saved.getAssigneeUserId(), timeProvider.now());
+        return saved;
+    }
+
+    @Transactional
+    public CrmActivity dismissReminder(Long id) {
+        CrmActivity activity = require(id);
+        activity.dismissReminder(timeProvider.now());
         return activityRepository.save(activity);
     }
 

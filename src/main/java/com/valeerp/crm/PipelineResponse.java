@@ -9,7 +9,8 @@ public record PipelineResponse(
         String name,
         String description,
         Instant createdAt,
-        List<StageResponse> stages
+        List<StageResponse> stages,
+        String createdBy, java.time.Instant updatedAt, String updatedBy
 ) {
 
     public static PipelineResponse from(CrmPipeline pipeline) {
@@ -19,7 +20,8 @@ public record PipelineResponse(
                 pipeline.getName(),
                 pipeline.getDescription(),
                 pipeline.getCreatedAt(),
-                pipeline.activeStages().stream().map(StageResponse::from).toList()
+                pipeline.activeStages().stream().map(StageResponse::from).toList(),
+                pipeline.getCreatedBy(), pipeline.getUpdatedAt(), pipeline.getUpdatedBy()
         );
     }
 }

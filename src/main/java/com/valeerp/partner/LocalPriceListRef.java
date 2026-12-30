@@ -1,7 +1,9 @@
 package com.valeerp.partner;
 
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -13,8 +15,9 @@ import jakarta.persistence.Table;
  * Proyección local de lista de precios (solo ids/metadatos). Sin Feign.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "partner_price_list_refs")
-public class LocalPriceListRef extends SoftDeletable {
+public class LocalPriceListRef extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

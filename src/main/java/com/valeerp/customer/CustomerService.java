@@ -1,10 +1,10 @@
 package com.valeerp.customer;
 
-import com.valeerp.kernel.Actors;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.DomainExceptionHandler;
-import com.valeerp.kernel.TimeProvider;
 import com.valeerp.partner.IdentityDocument;
+import com.valeerp.partner.Partner;
+import com.valeerp.partner.PartnerCustomerService;
 import com.valeerp.partner.PartnerDocumentPolicy;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -13,18 +13,19 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
+/** Fachada de compatibilidad: lee la proyección y escribe en Partner. */
 @Service
 public class CustomerService {
 
     private final CustomerRepository customerRepository;
-    private final TimeProvider timeProvider;
+    private final PartnerCustomerService owner;
     private final PartnerDocumentPolicy documentPolicy;
 
     public CustomerService(CustomerRepository customerRepository,
-                           TimeProvider timeProvider,
+                           PartnerCustomerService owner,
                            PartnerDocumentPolicy documentPolicy) {
         this.customerRepository = customerRepository;
-        this.timeProvider = timeProvider;
+        this.owner = owner;
         this.documentPolicy = documentPolicy;
     }
 
@@ -37,6 +38,12 @@ public class CustomerService {
                 .orElseThrow(() -> new DomainException(DomainExceptionHandler.NOT_FOUND_CODE, "Cliente no encontrado"));
     }
 
+    /** Proyección de cliente que las ventas y cuentas por cobrar usan para un partner. */
+    public Customer requireForPartner(Long partnerId) {
+        return customerRepository.findByPartnerIdOrderByIdAsc(partnerId).stream().findFirst()
+                .orElseThrow(() -> new DomainException("El partner del pedido no está registrado como cliente"));
+    }
+
     @Transactional
     public Customer register(CustomerProfileRequest profile) {
         if (profile.email() == null || profile.email().isBlank()) {
@@ -44,45 +51,36 @@ public class CustomerService {
         }
         IdentityDocument document = documentPolicy.requireOptional(
                 profile.documentType(), profile.documentNumber());
-        Customer customer = profile.auth0Id() == null
-                ? new Customer()
-                : customerRepository.findByAuth0Id(profile.auth0Id()).orElseGet(Customer::new);
-        customer.register(
-                profile.auth0Id(),
-                profile.email(),
-                profile.fullName(),
-                document == null ? null : document.type().name(),
-                document == null ? null : document.number(),
-                profile.phone(),
-                profile.address()
-        );
-        return customerRepository.save(customer);
+        Partner partner = owner.registerOnline(profile.auth0Id(), profile.email(), profile.fullName(),
+                document, profile.phone(), profile.address());
+        return projectionOf(partner, profile.auth0Id());
     }
 
     @Transactional
     public void retire(Long id) {
-        Customer customer = require(id);
-        customer.archive(Actors.currentActor(), timeProvider.now());
-        customerRepository.save(customer);
+        owner.retire(require(id).getPartnerId());
     }
 
     public Optional<Customer> findByAuth(String auth0Id) {
         return customerRepository.findByAuth0Id(auth0Id);
     }
 
+    @Transactional
     public Customer remember(String auth0Id, String email, String name, String address) {
-        Customer customer = ensure(auth0Id, email, name);
-        customer.register(auth0Id, customer.getEmail(), name, customer.getDocumentType(),
-                customer.getDocumentNumber(), customer.getPhone(), address);
-        return customerRepository.save(customer);
+        return projectionOf(owner.rememberOnline(auth0Id, email, name, address), auth0Id);
     }
 
     @Transactional
     public Customer ensure(String auth0Id, String email, String name) {
-        return customerRepository.findByAuth0Id(auth0Id).orElseGet(() -> {
-            Customer customer = new Customer();
-            customer.register(auth0Id, email, name, null, null, null, null);
-            return customerRepository.save(customer);
-        });
+        return projectionOf(owner.ensureOnline(auth0Id, email, name), auth0Id);
+    }
+
+    private Customer projectionOf(Partner partner, String auth0Id) {
+        if (auth0Id != null && !auth0Id.isBlank()) {
+            return customerRepository.findByAuth0Id(auth0Id)
+                    .orElseThrow(() -> new DomainException("No se pudo proyectar el cliente"));
+        }
+        return customerRepository.findByPartnerIdOrderByIdAsc(partner.getId()).stream().findFirst()
+                .orElseThrow(() -> new DomainException("No se pudo proyectar el cliente"));
     }
 }

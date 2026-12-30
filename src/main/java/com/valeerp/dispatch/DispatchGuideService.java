@@ -97,7 +97,7 @@ public class DispatchGuideService {
         if (request == null) {
             throw new DomainException("El motivo de anulación es obligatorio");
         }
-        DispatchGuide guide = require(id);
+        DispatchGuide guide = lock(id);
         guide.voidGuide(request.reason(), timeProvider.now());
         return DispatchGuideResponse.detail(dispatchGuideRepository.save(guide));
     }
@@ -111,7 +111,7 @@ public class DispatchGuideService {
         DeliveryScope scope = request.scope() == null || request.scope().isBlank()
                 ? DeliveryScope.TOTAL
                 : DeliveryScope.parse(request.scope());
-        DispatchGuide guide = require(id);
+        DispatchGuide guide = lock(id);
         guide.assignDelivery(
                 carrier.getId(),
                 carrier.getDisplayName(),
@@ -123,6 +123,19 @@ public class DispatchGuideService {
         DispatchGuide saved = dispatchGuideRepository.save(guide);
         openCarrierRoute(saved, scope);
         return DispatchGuideResponse.detail(saved);
+    }
+
+    @Transactional
+    public DispatchGuideResponse recordDeliveryProof(Long id, DispatchGuideRequests.DeliveryProofRequest request) {
+        if (request == null) {
+            throw new DomainException("La constancia de entrega es obligatoria");
+        }
+        DeliveryOutcome outcome = DeliveryOutcome.parse(request.outcome());
+        DeliveryFailureReason failureReason = DeliveryFailureReason.parseOptional(request.failureReason());
+        DispatchGuide guide = lock(id);
+        guide.recordDeliveryProof(outcome, request.receiverName(), request.observations(), failureReason,
+                timeProvider.now());
+        return DispatchGuideResponse.detail(dispatchGuideRepository.saveAndFlush(guide));
     }
 
     private void openCarrierRoute(DispatchGuide guide, DeliveryScope scope) {
@@ -155,6 +168,14 @@ public class DispatchGuideService {
             throw new DomainException("La guía es obligatoria");
         }
         return dispatchGuideRepository.findById(id)
+                .orElseThrow(() -> new DomainException(DomainExceptionHandler.NOT_FOUND_CODE, "Guía de remisión no encontrada"));
+    }
+
+    private DispatchGuide lock(Long id) {
+        if (id == null) {
+            throw new DomainException("La guía es obligatoria");
+        }
+        return dispatchGuideRepository.lockById(id)
                 .orElseThrow(() -> new DomainException(DomainExceptionHandler.NOT_FOUND_CODE, "Guía de remisión no encontrada"));
     }
 

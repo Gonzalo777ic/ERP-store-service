@@ -1,5 +1,11 @@
 package com.valeerp.accounting;
 
+import com.valeerp.kernel.DomainEntity;
+import jakarta.persistence.EntityListeners;
+import com.valeerp.kernel.company.CompanyGuard;
+import com.valeerp.kernel.company.CompanyOwned;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import jakarta.persistence.CascadeType;
@@ -27,8 +33,10 @@ import java.util.Objects;
  * Cobro o pago. Libro: confirmación y anulación por estado; conciliación vía {@link #reconcile}.
  */
 @Entity
+@EntityListeners(CompanyGuard.class)
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "accounting_payments")
-public class Payment {
+public class Payment extends DomainEntity implements CompanyOwned {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -55,6 +63,9 @@ public class Payment {
 
     @Column(name = "reference_number", length = 80)
     private String referenceNumber;
+
+    @Column(name = "payment_method_id")
+    private Long paymentMethodId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
@@ -93,6 +104,17 @@ public class Payment {
         payment.referenceNumber = blankToNull(referenceNumber);
         payment.status = PaymentStatus.DRAFT;
         return payment;
+    }
+
+    public void payWith(Long paymentMethodId) {
+        if (status != PaymentStatus.DRAFT) {
+            throw new DomainException("Solo un pago en borrador admite cambiar el método de pago");
+        }
+        this.paymentMethodId = paymentMethodId;
+    }
+
+    public Long getPaymentMethodId() {
+        return paymentMethodId;
     }
 
     public void confirm(Instant when) {

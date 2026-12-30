@@ -1,5 +1,7 @@
 package com.valeerp.treasury;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -37,17 +39,20 @@ public class CashRegisterController {
         return CashRegisterResponse.from(cashRegisterService.require(id));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_CASH_REGISTER_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CashRegisterResponse create(@RequestBody CashRegisterCreateRequest request) {
         return CashRegisterResponse.from(cashRegisterService.create(request));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_CASH_REGISTER_WRITE)
     @PutMapping("/{id}")
     public CashRegisterResponse update(@PathVariable Long id, @RequestBody CashRegisterUpdateRequest request) {
         return CashRegisterResponse.from(cashRegisterService.update(id, request));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_CASH_REGISTER_UNLINK)
     @PostMapping("/{id}/retire")
     public ResponseEntity<Void> retire(@PathVariable Long id) {
         cashRegisterService.retire(id);

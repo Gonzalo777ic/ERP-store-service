@@ -1,5 +1,7 @@
 package com.valeerp.store.service.service;
 
+import com.valeerp.kernel.DomainException;
+import com.valeerp.store.service.model.StoreMasterData;
 import com.valeerp.store.service.model.StoreScheduleException;
 import com.valeerp.store.service.repository.StoreScheduleExceptionRepository;
 import jakarta.persistence.EntityNotFoundException;
@@ -27,35 +29,35 @@ public class StoreScheduleExceptionService {
      * Crea una nueva excepción (Feriado u Horario Especial).
      */
     @Transactional
-    public StoreScheduleException create(StoreScheduleException exception) {
-        if (exception.getDate().isBefore(LocalDate.now())) {
+    public StoreScheduleException create(StoreMasterData.ScheduleExceptionRequest request) {
+        if (request.date() == null) {
+            throw new DomainException("La fecha de la excepción es obligatoria");
+        }
+        if (request.date().isBefore(LocalDate.now())) {
             throw new IllegalArgumentException("No se pueden crear excepciones para fechas pasadas.");
         }
 
-        if (repository.existsByDate(exception.getDate())) {
-            throw new IllegalArgumentException("Ya existe una configuración especial para la fecha " + exception.getDate());
+        if (repository.existsByDate(request.date())) {
+            throw new IllegalArgumentException("Ya existe una configuración especial para la fecha " + request.date());
         }
 
-        return repository.save(exception);
+        return repository.save(StoreScheduleException.schedule(request));
     }
     /**
      * Actualizar una excepción existente.
      */
     @Transactional
-    public StoreScheduleException update(Long id, StoreScheduleException newData) {
+    public StoreScheduleException update(Long id, StoreMasterData.ScheduleExceptionRequest request) {
         StoreScheduleException existing = repository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Excepción no encontrada con ID: " + id));
 
-        existing.setClosed(newData.isClosed());
-        existing.setOpeningTime(newData.getOpeningTime());
-        existing.setClosingTime(newData.getClosingTime());
-        existing.setReason(newData.getReason());
+        existing.revise(request);
 
         return repository.save(existing);
     }
 
     @Transactional
-    public void delete(Long id) {
+    public void retire(Long id) {
         StoreScheduleException exception = repository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Excepción no encontrada"));
         exception.retire(com.valeerp.kernel.Actors.current(), java.time.Instant.now());

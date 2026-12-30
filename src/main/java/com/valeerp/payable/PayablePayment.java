@@ -1,5 +1,8 @@
 package com.valeerp.payable;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import jakarta.persistence.Column;
@@ -19,8 +22,9 @@ import java.time.LocalDate;
 import java.util.Objects;
 
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "accounts_payable_payments")
-public class PayablePayment {
+public class PayablePayment extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -41,6 +45,9 @@ public class PayablePayment {
 
     @Column(name = "reference_number", length = 80)
     private String referenceNumber;
+
+    @Column(name = "payment_method_id")
+    private Long paymentMethodId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
@@ -63,6 +70,14 @@ public class PayablePayment {
         payment.referenceNumber = referenceNumber == null || referenceNumber.isBlank() ? null : referenceNumber.trim();
         payment.status = PayablePaymentStatus.CONFIRMED;
         return payment;
+    }
+
+    void payWith(Long paymentMethodId) {
+        this.paymentMethodId = paymentMethodId;
+    }
+
+    public Long getPaymentMethodId() {
+        return paymentMethodId;
     }
 
     void attachTo(AccountsPayable payable) {

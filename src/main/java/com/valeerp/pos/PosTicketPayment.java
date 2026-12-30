@@ -1,5 +1,8 @@
 package com.valeerp.pos;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import jakarta.persistence.Column;
@@ -15,8 +18,9 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "pos_ticket_payments")
-public class PosTicketPayment {
+public class PosTicketPayment extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

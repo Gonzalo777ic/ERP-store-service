@@ -86,6 +86,7 @@ public class CashBankTransferService {
     @Transactional
     public CashBankTransfer post(Long id) {
         CashBankTransfer transfer = require(id);
+        cashMovementService.requireOpenSession(transfer.getCashSessionId());
         Money money = transfer.money();
         boolean cashToBank = transfer.getDirection() == TransferDirection.CASH_TO_BANK;
 
@@ -126,8 +127,16 @@ public class CashBankTransferService {
     }
 
     @Transactional
+    public CashBankTransfer discard(Long id) {
+        CashBankTransfer transfer = require(id);
+        transfer.discard(timeProvider.now());
+        return transferRepository.save(transfer);
+    }
+
+    @Transactional
     public CashBankTransfer voidTransfer(Long id, String reason) {
         CashBankTransfer transfer = require(id);
+        cashMovementService.requireOpenSession(transfer.getCashSessionId());
         if (transfer.getCashMovementId() != null) {
             cashMovementService.voidMovement(transfer.getCashMovementId(), reason);
         }

@@ -6,5 +6,6 @@ package com.valeerp.treasury;
 public enum TransferStatus {
     DRAFT,
     POSTED,
-    VOIDED
+    VOIDED,
+    DISCARDED
 }

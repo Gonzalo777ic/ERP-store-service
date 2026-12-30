@@ -1,5 +1,7 @@
 package com.valeerp.partner;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,17 +35,20 @@ public class PartnerCategoryController {
         return PartnerCategoryResponse.from(categoryService.require(id));
     }
 
+    @RequiresPermission(WritePermission.CONTACTS_CATALOG_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PartnerCategoryResponse create(@RequestBody PartnerCategoryRequest request) {
         return PartnerCategoryResponse.from(categoryService.create(request));
     }
 
+    @RequiresPermission(WritePermission.CONTACTS_CATALOG_WRITE)
     @PutMapping("/{id}")
     public PartnerCategoryResponse update(@PathVariable Long id, @RequestBody PartnerCategoryRequest request) {
         return PartnerCategoryResponse.from(categoryService.update(id, request));
     }
 
+    @RequiresPermission(WritePermission.CONTACTS_CATALOG_UNLINK)
     @PostMapping("/{id}/retire")
     public ResponseEntity<Void> retire(@PathVariable Long id) {
         categoryService.retire(id);

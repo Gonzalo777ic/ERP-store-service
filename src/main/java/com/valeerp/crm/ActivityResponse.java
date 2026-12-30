@@ -13,7 +13,10 @@ public record ActivityResponse(
         Instant createdAt,
         Instant completedAt,
         Instant cancelledAt,
-        String cancelReason
+        String cancelReason,
+        Instant reminderAt,
+        Instant reminderDismissedAt,
+        Long assigneeUserId
 ) {
 
     public static ActivityResponse from(CrmActivity activity) {
@@ -28,7 +31,10 @@ public record ActivityResponse(
                 activity.getCreatedAt(),
                 activity.getCompletedAt(),
                 activity.getCancelledAt(),
-                activity.getCancelReason()
+                activity.getCancelReason(),
+                activity.getReminderAt(),
+                activity.getReminderDismissedAt(),
+                activity.getAssigneeUserId()
         );
     }
 }

@@ -1,5 +1,7 @@
 package com.valeerp.dispatch;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -54,6 +56,11 @@ public class DispatchGuideController {
                 .toList();
     }
 
+    @GetMapping("/delivery-proof-policy")
+    public DeliveryProofPolicyResponse deliveryProofPolicy() {
+        return DeliveryProofPolicyResponse.current();
+    }
+
     @GetMapping
     public PageResponse<DispatchGuideResponse> list(
             @RequestParam(required = false) String status,
@@ -69,27 +76,38 @@ public class DispatchGuideController {
         return dispatchGuideService.get(id);
     }
 
+    @RequiresPermission(WritePermission.SALES_DISPATCH_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public DispatchGuideResponse create(@RequestBody DispatchGuideRequests.CreateDispatchGuideRequest request) {
         return dispatchGuideService.create(request);
     }
 
+    @RequiresPermission(WritePermission.SALES_DISPATCH_WRITE)
     @PostMapping("/{id}/issue")
     public DispatchGuideResponse issue(@PathVariable Long id) {
         return dispatchGuideService.issue(id);
     }
 
+    @RequiresPermission(WritePermission.SALES_DISPATCH_WRITE)
     @PostMapping("/{id}/void")
     public DispatchGuideResponse voidGuide(@PathVariable Long id,
                                             @RequestBody DispatchGuideRequests.VoidDispatchGuideRequest request) {
         return dispatchGuideService.voidGuide(id, request);
     }
 
+    @RequiresPermission(WritePermission.SALES_DISPATCH_WRITE)
     @PostMapping("/{id}/delivery")
     public DispatchGuideResponse assignDelivery(@PathVariable Long id,
                                                  @RequestBody DispatchGuideRequests.AssignDeliveryRequest request) {
         return dispatchGuideService.assignDelivery(id, request);
+    }
+
+    @RequiresPermission(WritePermission.SALES_DISPATCH_WRITE)
+    @PostMapping("/{id}/delivery/proof")
+    public DispatchGuideResponse recordDeliveryProof(@PathVariable Long id,
+                                                      @RequestBody DispatchGuideRequests.DeliveryProofRequest request) {
+        return dispatchGuideService.recordDeliveryProof(id, request);
     }
 
     public record CatalogItem(String key, String label) {

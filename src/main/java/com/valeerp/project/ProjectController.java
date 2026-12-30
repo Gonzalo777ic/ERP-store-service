@@ -1,5 +1,7 @@
 package com.valeerp.project;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -44,32 +46,38 @@ public class ProjectController {
         return ProjectResponse.from(projectService.require(id));
     }
 
+    @RequiresPermission(WritePermission.SALES_PROJECT_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ProjectResponse create(@RequestBody ProjectCreateRequest request) {
         return ProjectResponse.from(projectService.create(request));
     }
 
+    @RequiresPermission(WritePermission.SALES_PROJECT_WRITE)
     @PutMapping("/{id}")
     public ProjectResponse update(@PathVariable Long id, @RequestBody ProjectUpdateRequest request) {
         return ProjectResponse.from(projectService.update(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_PROJECT_WRITE)
     @PostMapping("/{id}/activate")
     public ProjectResponse activate(@PathVariable Long id) {
         return ProjectResponse.from(projectService.activate(id));
     }
 
+    @RequiresPermission(WritePermission.SALES_PROJECT_WRITE)
     @PostMapping("/{id}/complete")
     public ProjectResponse complete(@PathVariable Long id) {
         return ProjectResponse.from(projectService.complete(id));
     }
 
+    @RequiresPermission(WritePermission.SALES_PROJECT_WRITE)
     @PostMapping("/{id}/cancel")
     public ProjectResponse cancel(@PathVariable Long id) {
         return ProjectResponse.from(projectService.cancel(id));
     }
 
+    @RequiresPermission(WritePermission.SALES_PROJECT_UNLINK)
     @PostMapping("/{id}/retire")
     public ResponseEntity<Void> retire(@PathVariable Long id) {
         projectService.retire(id);
@@ -81,12 +89,14 @@ public class ProjectController {
         return projectService.listTasks(id).stream().map(TaskResponse::from).toList();
     }
 
+    @RequiresPermission(WritePermission.SALES_PROJECT_WRITE)
     @PostMapping("/{id}/tasks")
     @ResponseStatus(HttpStatus.CREATED)
     public TaskResponse addTask(@PathVariable Long id, @RequestBody TaskCreateRequest request) {
         return TaskResponse.from(projectService.addTask(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_PROJECT_WRITE)
     @PutMapping("/{id}/tasks/{taskId}")
     public TaskResponse updateTask(@PathVariable Long id,
                                    @PathVariable Long taskId,
@@ -94,16 +104,19 @@ public class ProjectController {
         return TaskResponse.from(projectService.updateTask(id, taskId, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_PROJECT_WRITE)
     @PostMapping("/{id}/tasks/{taskId}/start")
     public TaskResponse startTask(@PathVariable Long id, @PathVariable Long taskId) {
         return TaskResponse.from(projectService.startTask(id, taskId));
     }
 
+    @RequiresPermission(WritePermission.SALES_PROJECT_WRITE)
     @PostMapping("/{id}/tasks/{taskId}/complete")
     public TaskResponse completeTask(@PathVariable Long id, @PathVariable Long taskId) {
         return TaskResponse.from(projectService.completeTask(id, taskId));
     }
 
+    @RequiresPermission(WritePermission.SALES_PROJECT_WRITE)
     @PostMapping("/{id}/tasks/{taskId}/cancel")
     public TaskResponse cancelTask(@PathVariable Long id, @PathVariable Long taskId) {
         return TaskResponse.from(projectService.cancelTask(id, taskId));
@@ -114,12 +127,14 @@ public class ProjectController {
         return projectService.listTimesheets(id).stream().map(TimesheetResponse::from).toList();
     }
 
+    @RequiresPermission(WritePermission.SALES_PROJECT_WRITE)
     @PostMapping("/{id}/timesheets")
     @ResponseStatus(HttpStatus.CREATED)
     public TimesheetResponse logTimesheet(@PathVariable Long id, @RequestBody TimesheetCreateRequest request) {
         return TimesheetResponse.from(projectService.logTimesheet(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_PROJECT_WRITE)
     @PutMapping("/{id}/timesheets/{timesheetId}")
     public TimesheetResponse reviseTimesheet(@PathVariable Long id,
                                              @PathVariable Long timesheetId,
@@ -127,11 +142,13 @@ public class ProjectController {
         return TimesheetResponse.from(projectService.reviseTimesheet(id, timesheetId, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_PROJECT_WRITE)
     @PostMapping("/{id}/timesheets/{timesheetId}/confirm")
     public TimesheetResponse confirmTimesheet(@PathVariable Long id, @PathVariable Long timesheetId) {
         return TimesheetResponse.from(projectService.confirmTimesheet(id, timesheetId));
     }
 
+    @RequiresPermission(WritePermission.SALES_PROJECT_WRITE)
     @PostMapping("/{id}/timesheets/{timesheetId}/cancel")
     public TimesheetResponse cancelTimesheet(@PathVariable Long id, @PathVariable Long timesheetId) {
         return TimesheetResponse.from(projectService.cancelTimesheet(id, timesheetId));

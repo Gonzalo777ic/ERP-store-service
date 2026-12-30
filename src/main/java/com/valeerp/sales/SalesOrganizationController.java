@@ -1,5 +1,7 @@
 package com.valeerp.sales;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,17 +30,20 @@ public class SalesOrganizationController {
         return organizationService.listTeams().stream().map(SalesTeamResponse::from).toList();
     }
 
+    @RequiresPermission(WritePermission.SALES_ORGANIZATION_CREATE)
     @PostMapping("/teams")
     @ResponseStatus(HttpStatus.CREATED)
     public SalesTeamResponse createTeam(@RequestBody SalesTeamRequest request) {
         return SalesTeamResponse.from(organizationService.createTeam(request));
     }
 
+    @RequiresPermission(WritePermission.SALES_ORGANIZATION_WRITE)
     @PutMapping("/teams/{id}")
     public SalesTeamResponse updateTeam(@PathVariable Long id, @RequestBody SalesTeamRequest request) {
         return SalesTeamResponse.from(organizationService.updateTeam(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_ORGANIZATION_UNLINK)
     @PostMapping("/teams/{id}/retire")
     public ResponseEntity<Void> retireTeam(@PathVariable Long id) {
         organizationService.retireTeam(id);
@@ -50,17 +55,20 @@ public class SalesOrganizationController {
         return organizationService.listTerritories().stream().map(SalesTerritoryResponse::from).toList();
     }
 
+    @RequiresPermission(WritePermission.SALES_ORGANIZATION_CREATE)
     @PostMapping("/territories")
     @ResponseStatus(HttpStatus.CREATED)
     public SalesTerritoryResponse createTerritory(@RequestBody SalesTerritoryRequest request) {
         return SalesTerritoryResponse.from(organizationService.createTerritory(request));
     }
 
+    @RequiresPermission(WritePermission.SALES_ORGANIZATION_WRITE)
     @PutMapping("/territories/{id}")
     public SalesTerritoryResponse updateTerritory(@PathVariable Long id, @RequestBody SalesTerritoryRequest request) {
         return SalesTerritoryResponse.from(organizationService.updateTerritory(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_ORGANIZATION_UNLINK)
     @PostMapping("/territories/{id}/retire")
     public ResponseEntity<Void> retireTerritory(@PathVariable Long id) {
         organizationService.retireTerritory(id);

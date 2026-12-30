@@ -1,7 +1,9 @@
 package com.valeerp.sales;
 
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -13,8 +15,9 @@ import jakarta.persistence.Table;
  * Territorio comercial. Maestro con soft-delete.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "sales_territories")
-public class SalesTerritory extends SoftDeletable {
+public class SalesTerritory extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

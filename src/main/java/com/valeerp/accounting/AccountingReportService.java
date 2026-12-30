@@ -22,8 +22,11 @@ public class AccountingReportService {
 
     private final JournalEntryRepository entryRepository;
 
-    public AccountingReportService(JournalEntryRepository entryRepository) {
+    private final LedgerAccountCatalog catalog;
+
+    public AccountingReportService(JournalEntryRepository entryRepository, LedgerAccountCatalog catalog) {
         this.entryRepository = entryRepository;
+        this.catalog = catalog;
     }
 
     @Transactional(readOnly = true)
@@ -68,8 +71,7 @@ public class AccountingReportService {
             throw new DomainException("El código de cuenta es obligatorio para el mayor");
         }
         String code = accountCode.trim();
-        List<JournalEntry> prior = entryRepository.findPostedBetween(
-                companyId, LocalDate.of(1900, 1, 1), fromDate.minusDays(1));
+        List<JournalEntry> prior = entryRepository.findPostedUpTo(companyId, fromDate.minusDays(1));
         List<JournalEntry> period = entryRepository.findPostedBetween(companyId, fromDate, toDate);
 
         AccountAccumulator openingAcc = accumulateAccount(prior, code);
@@ -112,7 +114,9 @@ public class AccountingReportService {
             }
         }
         if (accountName == null) {
-            throw new DomainException("No hay movimientos para la cuenta " + code + " en el rango");
+            LedgerAccount account = catalog.require(companyId, code);
+            accountName = account.name();
+            accountClass = account.accountClass();
         }
         return new GeneralLedgerResponse(
                 companyId,

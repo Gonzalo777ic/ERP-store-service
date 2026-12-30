@@ -1,7 +1,9 @@
 package com.valeerp.store.service.model;
 
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import com.valeerp.sales.TaxKind;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -19,14 +21,15 @@ import java.util.Objects;
  * Catálogo fiscal local persistido (#73). La tasa nunca se hardcodea (p. ej. 1.18) en venta/compra.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "tax_rates")
-public class TaxRate extends SoftDeletable {
+public class TaxRate extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "name", nullable = false, unique = true)
+    @Column(name = "name", nullable = false)
     private String name;
 
     @Enumerated(EnumType.STRING)

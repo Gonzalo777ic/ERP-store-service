@@ -1,5 +1,10 @@
 package com.valeerp.pos;
 
+import jakarta.persistence.EntityListeners;
+import com.valeerp.kernel.company.CompanyGuard;
+import com.valeerp.kernel.company.CompanyOwned;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.Currency;
 import com.valeerp.kernel.DomainException;
@@ -18,8 +23,10 @@ import java.time.Instant;
  * Maestro con soft-delete. No acopla entidades de tesorería/contabilidad (refs por id).
  */
 @Entity
+@EntityListeners(CompanyGuard.class)
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "pos_configs")
-public class PosConfig extends SoftDeletable {
+public class PosConfig extends SoftDeletable implements CompanyOwned {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -49,9 +56,6 @@ public class PosConfig extends SoftDeletable {
     @Column(nullable = false, length = 3)
     private String currency;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
-
     protected PosConfig() {
     }
 
@@ -66,7 +70,6 @@ public class PosConfig extends SoftDeletable {
         config.journalId = requirePositive(journalId, "journalId");
         config.priceListId = requirePositive(priceListId, "priceListId");
         config.currency = Currency.of(currencyCode).code();
-        config.createdAt = createdAt == null ? Instant.now() : createdAt;
         return config;
     }
 
@@ -118,10 +121,6 @@ public class PosConfig extends SoftDeletable {
 
     public String getCurrency() {
         return currency;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 
     private void applyCode(String code) {

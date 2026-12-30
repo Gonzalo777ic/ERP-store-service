@@ -1,5 +1,11 @@
 package com.valeerp.accounting;
 
+import com.valeerp.kernel.DomainEntity;
+import jakarta.persistence.EntityListeners;
+import com.valeerp.kernel.company.CompanyGuard;
+import com.valeerp.kernel.company.CompanyOwned;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
@@ -28,8 +34,10 @@ import java.util.function.Consumer;
  * La anulación marca REVERSED y produce un contra-asiento POSTED.
  */
 @Entity
+@EntityListeners(CompanyGuard.class)
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "accounting_journal_entries_v2")
-public class JournalEntry {
+public class JournalEntry extends DomainEntity implements CompanyOwned {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -62,6 +70,12 @@ public class JournalEntry {
 
     @Column(name = "reversed_by_entry_id")
     private Long reversedByEntryId;
+
+    @Column(name = "source_key", unique = true, length = 120)
+    private String sourceKey;
+
+    @Column(name = "legacy_entry_id", unique = true)
+    private Long legacyEntryId;
 
     @Column(name = "posted_at")
     private Instant postedAt;
@@ -108,10 +122,16 @@ public class JournalEntry {
 
     public void addLine(String accountCode, String accountName, AccountClass accountClass,
                         Money debit, Money credit, String memo) {
+        addLine(accountCode, accountName, accountClass, debit, credit, memo, null);
+    }
+
+    public void addLine(String accountCode, String accountName, AccountClass accountClass,
+                        Money debit, Money credit, String memo, Long costCenterId) {
         assertDraft();
         requireCurrency(debit);
         requireCurrency(credit);
-        lines.add(JournalEntryLine.of(this, accountCode, accountName, accountClass, debit, credit, memo));
+        lines.add(JournalEntryLine.of(this, accountCode, accountName, accountClass, debit, credit, memo)
+                .withCostCenter(costCenterId));
     }
 
     /**
@@ -143,6 +163,9 @@ public class JournalEntry {
         if (reversedByEntryId != null) {
             throw new DomainException("El asiento ya fue anulado");
         }
+        if (reversesEntryId != null) {
+            throw new DomainException("Un contra-asiento no se puede revertir");
+        }
         LocalDate effectiveDate = reversalDate == null ? entryDate : reversalDate;
         if (periodGuard != null) {
             periodGuard.accept(effectiveDate);
@@ -153,8 +176,8 @@ public class JournalEntry {
                 companyId,
                 journalId,
                 effectiveDate,
-                "Reverso: " + concept,
-                referenceDocument == null ? null : "REV-" + referenceDocument,
+                reversalConcept(),
+                referenceDocument == null ? null : AccountingPolicy.REVERSAL_REFERENCE_PREFIX + referenceDocument,
                 currencyCode
         );
         reversal.reversesEntryId = this.id;
@@ -167,7 +190,7 @@ public class JournalEntry {
                     line.credit(),
                     line.debit(),
                     line.getMemo()
-            ));
+            ).withCostCenter(line.getCostCenterId()));
         }
         reversal.status = JournalEntryStatus.POSTED;
         reversal.postedAt = when;
@@ -176,6 +199,34 @@ public class JournalEntry {
         this.voidedAt = when;
         this.voidedBy = resolved.id();
         return reversal;
+    }
+
+    private String reversalConcept() {
+        String value = "Reverso: " + concept;
+        return value.length() > AccountingPolicy.CONCEPT_MAX_LENGTH
+                ? value.substring(0, AccountingPolicy.CONCEPT_MAX_LENGTH) : value;
+    }
+
+    void markSource(String key) {
+        assertDraft();
+        this.sourceKey = key;
+    }
+
+    void markImported(Long legacyId) {
+        assertDraft();
+        this.legacyEntryId = legacyId;
+    }
+
+    /** Conserva el vínculo de un contra-asiento histórico importado de otro libro. */
+    void markHistoricalReversal(JournalEntry original, Instant when) {
+        if (status != JournalEntryStatus.POSTED || original.status != JournalEntryStatus.POSTED) {
+            throw new DomainException("Solo se pueden vincular asientos publicados");
+        }
+        this.reversesEntryId = original.id;
+        original.status = JournalEntryStatus.REVERSED;
+        original.voidedAt = when;
+        original.voidedBy = Actor.SYSTEM.id();
+        original.reversedByEntryId = this.id;
     }
 
     void linkReversal(Long reversalEntryId) {

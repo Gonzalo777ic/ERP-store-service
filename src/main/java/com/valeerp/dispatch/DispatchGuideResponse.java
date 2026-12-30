@@ -37,18 +37,26 @@ public record DispatchGuideResponse(
         boolean canIssue,
         boolean canAssignDelivery,
         boolean canVoid,
-        List<LineResponse> lines
+        List<LineResponse> lines,
+        String deliveryOutcome,
+        String deliveryOutcomeLabel,
+        boolean canRecordDeliveryProof,
+        List<DeliveryProofResponse> deliveryProofs
 ) {
 
     public static DispatchGuideResponse summary(DispatchGuide guide) {
-        return from(guide, List.of());
+        return from(guide, List.of(), List.of());
     }
 
     public static DispatchGuideResponse detail(DispatchGuide guide) {
-        return from(guide, guide.getLines().stream().map(LineResponse::from).toList());
+        return from(guide,
+                guide.getLines().stream().map(LineResponse::from).toList(),
+                guide.getDeliveryProofs().stream().map(DeliveryProofResponse::from).toList());
     }
 
-    private static DispatchGuideResponse from(DispatchGuide guide, List<LineResponse> lines) {
+    private static DispatchGuideResponse from(DispatchGuide guide, List<LineResponse> lines,
+                                              List<DeliveryProofResponse> deliveryProofs) {
+        DeliveryOutcome outcome = guide.getDeliveryOutcome();
         return new DispatchGuideResponse(
                 guide.getId(),
                 guide.documentNumber(),
@@ -81,10 +89,45 @@ public record DispatchGuideResponse(
                 guide.getAssignmentRef(),
                 guide.getAssignedAt(),
                 guide.getStatus().isDraft(),
-                guide.getStatus().isIssued(),
+                guide.canAssignDelivery(),
                 guide.getStatus() != DispatchGuideStatus.VOIDED,
-                lines
+                lines,
+                outcome == null ? null : outcome.name(),
+                outcome == null ? null : outcome.label(),
+                guide.canRecordDeliveryProof(),
+                deliveryProofs
         );
+    }
+
+    public record DeliveryProofResponse(
+            Long id,
+            String outcome,
+            String outcomeLabel,
+            String receiverName,
+            String observations,
+            String failureReason,
+            String failureReasonLabel,
+            Long carrierId,
+            String carrierName,
+            String carrierCode,
+            Instant recordedAt
+    ) {
+        static DeliveryProofResponse from(DeliveryProof proof) {
+            DeliveryFailureReason reason = proof.getFailureReason();
+            return new DeliveryProofResponse(
+                    proof.getId(),
+                    proof.getOutcome().name(),
+                    proof.getOutcome().label(),
+                    proof.getReceiverName(),
+                    proof.getObservations(),
+                    reason == null ? null : reason.name(),
+                    reason == null ? null : reason.label(),
+                    proof.getCarrierId(),
+                    proof.getCarrierName(),
+                    proof.getCarrierCode(),
+                    proof.getRecordedAt()
+            );
+        }
     }
 
     public record LineResponse(Long id, Long productId, String productName, int quantity) {

@@ -32,6 +32,14 @@ public final class DispatchGuidePolicy {
 
     public static final int PRODUCT_NAME_MAX_LENGTH = 200;
 
+    public static final int RECEIVER_NAME_MAX_LENGTH = PARTY_NAME_MAX_LENGTH;
+
+    public static final int OBSERVATIONS_MAX_LENGTH = NOTE_MAX_LENGTH;
+
+    public static final int DELIVERY_OUTCOME_LENGTH = 24;
+
+    public static final int FAILURE_REASON_LENGTH = 32;
+
     private DispatchGuidePolicy() {
     }
 }

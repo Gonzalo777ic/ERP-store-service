@@ -257,10 +257,9 @@ public class CreditDocumentPdfService {
         }
     }
 
-    private String formatCurrency(Object amount) {
+    private String formatCurrency(BigDecimal amount) {
         if (amount == null) return "S/ 0.00";
-        double value = (amount instanceof BigDecimal) ? ((BigDecimal) amount).doubleValue() : (Double) amount;
-        return NumberFormat.getCurrencyInstance(new Locale("es", "PE")).format(value);
+        return NumberFormat.getCurrencyInstance(new Locale("es", "PE")).format(amount);
     }
 
     private String formatDate(Object dateObj) {

@@ -1,8 +1,8 @@
 package com.valeerp.treasury;
 
 import com.valeerp.store.service.model.CashMovement;
+import com.valeerp.store.service.model.CashMovementStatus;
 import com.valeerp.store.service.model.CashMovementType;
-import com.valeerp.store.service.model.PaymentMethodConfig;
 import com.valeerp.store.service.repository.CashMovementRepository;
 import com.valeerp.kernel.Actors;
 import com.valeerp.kernel.DomainException;
@@ -27,11 +27,14 @@ public class TreasuryCashMovementService {
     private final PaymentMethodService paymentMethodService;
     private final CashSessionRepository cashSessionRepository;
     private final TimeProvider timeProvider;
+    private final MassVendorPaymentReversal massPaymentReversal;
 
     public TreasuryCashMovementService(CashMovementRepository repository,
                                        PaymentMethodService paymentMethodService,
                                        CashSessionRepository cashSessionRepository,
-                                       TimeProvider timeProvider) {
+                                       TimeProvider timeProvider,
+                                       MassVendorPaymentReversal massPaymentReversal) {
+        this.massPaymentReversal = massPaymentReversal;
         this.repository = repository;
         this.paymentMethodService = paymentMethodService;
         this.cashSessionRepository = cashSessionRepository;
@@ -57,20 +60,52 @@ public class TreasuryCashMovementService {
         return repository.findByMovementDateBetween(start, end);
     }
 
+    /** Libro completo de la sesión, incluidos los movimientos anulados. */
     public List<CashMovement> listBySession(Long sessionId) {
-        return repository.findByCashSessionIdAndStatus(
-                sessionId, com.valeerp.store.service.model.CashMovementStatus.PROCESSED);
+        return repository.findByCashSessionIdOrderByIdDesc(sessionId);
     }
 
+    @Transactional(readOnly = true)
+    public CashSessionBalance balanceForSession(CashSession session) {
+        return CashSessionBalance.of(session, listBySession(session.getId()));
+    }
+
+    @Transactional(readOnly = true)
     public Money expectedCashForSession(CashSession session) {
-        Money expected = session.openingCash();
-        for (CashMovement movement : listBySession(session.getId())) {
-            if (movement.getChannel() != CashChannel.CASH_REGISTER) {
-                continue;
-            }
-            expected = expected.plus(movement.signedEffectOnCash());
+        return balanceForSession(session).expectedCash();
+    }
+
+    public List<CashMovement> activeBySource(String sourceDocumentType, Long sourceDocumentId) {
+        return repository.findBySourceDocumentTypeAndSourceDocumentIdAndStatus(
+                sourceDocumentType, sourceDocumentId, CashMovementStatus.PROCESSED);
+    }
+
+    /** Registra un movimiento originado por otro documento sobre una sesión abierta. */
+    @Transactional
+    public CashMovement recordOnSession(CashSession session, CashMovementType type, Money money,
+                                        PaymentMethod method, String concept,
+                                        String sourceDocumentType, Long sourceDocumentId) {
+        if (!session.isOpen()) {
+            throw new DomainException("La sesión de caja está cerrada");
         }
-        return expected;
+        if (!session.getCurrencyCode().equals(money.currency())) {
+            throw new DomainException("La moneda del movimiento no coincide con la de la sesión de caja");
+        }
+        return repository.save(CashMovement.record(
+                type,
+                money,
+                CashChannel.CASH_REGISTER,
+                method,
+                session.getCashRegisterId(),
+                session.getId(),
+                null,
+                concept,
+                null,
+                sourceDocumentType,
+                sourceDocumentId,
+                Actors.currentActor(),
+                timeProvider.now()
+        ));
     }
 
     @Transactional
@@ -81,7 +116,7 @@ public class TreasuryCashMovementService {
         }
         CashChannel channel = CashChannel.require(request.channel());
         Money money = resolveMoney(request.amount(), request.currency());
-        PaymentMethodConfig method = request.paymentMethodId() == null
+        PaymentMethod method = request.paymentMethodId() == null
                 ? null
                 : paymentMethodService.require(request.paymentMethodId());
         if (method != null && method.isRequiresReference()
@@ -119,12 +154,45 @@ public class TreasuryCashMovementService {
         return repository.save(movement);
     }
 
+    /** Anulación pedida desde la pantalla de caja. */
+    @Transactional
+    public CashMovement voidManually(Long id, String reason) {
+        CashMovement original = require(id);
+        if (!TreasuryPolicy.allowsManualVoid(original.getSourceDocumentType())) {
+            throw new DomainException("Este movimiento se anula desde su documento de origen");
+        }
+        if (original.getCashSessionId() != null) {
+            cashSessionRepository.findById(original.getCashSessionId())
+                    .filter(session -> !session.isOpen())
+                    .ifPresent(session -> {
+                        throw new DomainException("No se anulan movimientos de una sesión cerrada");
+                    });
+        }
+        CashMovement compensation = voidMovement(id, reason);
+        if (TreasuryPolicy.SOURCE_MASS_PAYMENT.equals(original.getSourceDocumentType())) {
+            massPaymentReversal.reverse(original);
+        }
+        return compensation;
+    }
+
     @Transactional
     public CashMovement voidMovement(Long id, String reason) {
         CashMovement original = require(id);
         CashMovement compensation = original.voidWithCompensation(reason, Actors.currentActor(), timeProvider.now());
         repository.save(original);
         return repository.save(compensation);
+    }
+
+    public void requireOpenSession(Long sessionId) {
+        if (sessionId == null) {
+            return;
+        }
+        CashSession session = cashSessionRepository.findById(sessionId)
+                .orElseThrow(() -> new DomainException(
+                        DomainExceptionHandler.NOT_FOUND_CODE, "Sesión de caja no encontrada"));
+        if (!session.isOpen()) {
+            throw new DomainException("La sesión de caja está cerrada");
+        }
     }
 
     @Transactional

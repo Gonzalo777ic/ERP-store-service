@@ -7,7 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.math.BigDecimal;
 
 @Service
 public class SalesDocumentService {
@@ -36,15 +36,7 @@ public class SalesDocumentService {
         long count = documentRepository.countBySeries(series);
         String number = String.format("%08d", count + 1);
 
-        SalesDocument doc = SalesDocument.builder()
-                .sale(sale)
-                .type(type)
-                .series(series)
-                .number(number)
-                .issueDate(LocalDateTime.now())
-                .status(SalesDocumentStatus.ISSUED)
-                .totalAmount(sale.getTotalAmount().doubleValue())
-                .build();
+        SalesDocument doc = SalesDocument.issue(sale, type, series, number, sale.getTotalAmount(), null);
 
         return documentRepository.save(doc);
     }
@@ -62,12 +54,7 @@ public class SalesDocumentService {
 
 
     @Transactional
-    public SalesDocument issueCreditNote(Long saleId, Double amount, String reason) {
-        return issueCreditNote(saleId, java.math.BigDecimal.valueOf(amount == null ? 0d : amount), reason);
-    }
-
-    @Transactional
-    public SalesDocument issueCreditNote(Long saleId, java.math.BigDecimal amount, String reason) {
+    public SalesDocument issueCreditNote(Long saleId, BigDecimal amount, String reason) {
         Sale sale = saleRepository.findById(saleId)
                 .orElseThrow(() -> new com.valeerp.kernel.DomainException("Venta no encontrada"));
 
@@ -77,16 +64,7 @@ public class SalesDocumentService {
         long count = documentRepository.countBySeries(series);
         String number = String.format("%08d", count + 1);
 
-        SalesDocument doc = SalesDocument.builder()
-                .sale(sale)
-                .type(SalesDocumentType.NOTA_CREDITO)
-                .series(series)
-                .number(number)
-                .issueDate(LocalDateTime.now())
-                .status(SalesDocumentStatus.ISSUED)
-                .totalAmount(amount == null ? 0d : amount.doubleValue())
-                .responseMessage(reason)
-                .build();
+        SalesDocument doc = SalesDocument.issue(sale, SalesDocumentType.NOTA_CREDITO, series, number, amount, reason);
 
         return documentRepository.save(doc);
     }

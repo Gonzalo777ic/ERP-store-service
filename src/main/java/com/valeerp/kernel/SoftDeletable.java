@@ -9,7 +9,7 @@ import java.time.Instant;
 
 @MappedSuperclass
 @SQLRestriction("deleted_at IS NULL")
-public abstract class SoftDeletable {
+public abstract class SoftDeletable extends AuditableEntity {
 
     @Column(name = "deleted_at")
     private Instant deletedAt;

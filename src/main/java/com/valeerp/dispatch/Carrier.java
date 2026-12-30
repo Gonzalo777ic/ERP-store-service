@@ -1,8 +1,10 @@
 package com.valeerp.dispatch;
 
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.DomainException;
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.AttributeOverrides;
 import jakarta.persistence.Column;
@@ -21,8 +23,9 @@ import java.util.Locale;
  * aquí solo se guarda el subject.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "carriers")
-public class Carrier extends SoftDeletable {
+public class Carrier extends CompanyOwnedMaster {
 
     public static final int CODE_MAX = 40;
     public static final int NAME_MAX = 160;

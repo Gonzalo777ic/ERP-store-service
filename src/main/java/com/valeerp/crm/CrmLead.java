@@ -1,8 +1,10 @@
 package com.valeerp.crm;
 
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.DomainException;
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -18,8 +20,9 @@ import java.time.Instant;
  * Lead comercial. Maestro con soft-delete. Separado del User de identidad; puede enlazar Partner por id.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "crm_leads")
-public class CrmLead extends SoftDeletable {
+public class CrmLead extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -56,9 +59,6 @@ public class CrmLead extends SoftDeletable {
     @Column(name = "converted_opportunity_id")
     private Long convertedOpportunityId;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
-
     protected CrmLead() {
     }
 
@@ -67,7 +67,6 @@ public class CrmLead extends SoftDeletable {
         CrmLead lead = new CrmLead();
         lead.applyProfile(title, contactName, email, phone, partnerId, source, notes);
         lead.status = LeadStatus.OPEN;
-        lead.createdAt = createdAt;
         return lead;
     }
 
@@ -149,10 +148,6 @@ public class CrmLead extends SoftDeletable {
 
     public Long getConvertedOpportunityId() {
         return convertedOpportunityId;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 
     private void assertEditable() {

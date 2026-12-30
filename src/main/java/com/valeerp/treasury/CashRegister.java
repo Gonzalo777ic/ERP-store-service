@@ -1,5 +1,10 @@
 package com.valeerp.treasury;
 
+import jakarta.persistence.EntityListeners;
+import com.valeerp.kernel.company.CompanyGuard;
+import com.valeerp.kernel.company.CompanyOwned;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.SoftDeletable;
@@ -17,8 +22,10 @@ import java.util.Locale;
  * Caja registradora (maestro). Soft-delete; no borra histórico de sesiones ni movimientos.
  */
 @Entity
+@EntityListeners(CompanyGuard.class)
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "cash_registers")
-public class CashRegister extends SoftDeletable {
+public class CashRegister extends SoftDeletable implements CompanyOwned {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -33,14 +40,14 @@ public class CashRegister extends SoftDeletable {
     @Column(nullable = false, length = TreasuryPolicy.NAME_MAX_LENGTH)
     private String name;
 
+    @Column(name = "branch_id")
+    private Long branchId;
+
     @Column(name = "journal_id")
     private Long journalId;
 
     @Column(name = "currency_code", nullable = false, length = 3)
     private String currencyCode;
-
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
 
     protected CashRegister() {
     }
@@ -50,12 +57,22 @@ public class CashRegister extends SoftDeletable {
         CashRegister register = new CashRegister();
         register.companyId = requireCompanyId(companyId);
         register.applyIdentity(code, name, journalId, currencyCode);
-        register.createdAt = createdAt == null ? Instant.now() : createdAt;
         return register;
     }
 
     public void rename(String code, String name, Long journalId, String currencyCode) {
         applyIdentity(code, name, journalId, currencyCode);
+    }
+
+    public void assignBranch(Long branchId, Long branchCompanyId) {
+        if (branchId != null && !companyId.equals(branchCompanyId)) {
+            throw new DomainException("La sucursal no pertenece a la misma compañía");
+        }
+        this.branchId = branchId;
+    }
+
+    public Long getBranchId() {
+        return branchId;
     }
 
     public void archive(Actor actor, Instant when) {
@@ -84,10 +101,6 @@ public class CashRegister extends SoftDeletable {
 
     public String getCurrencyCode() {
         return currencyCode;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 
     static String normalizeCode(String raw) {

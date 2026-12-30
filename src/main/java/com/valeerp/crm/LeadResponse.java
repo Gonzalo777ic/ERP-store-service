@@ -14,7 +14,8 @@ public record LeadResponse(
         String status,
         String disqualifyReason,
         Long convertedOpportunityId,
-        Instant createdAt
+        Instant createdAt,
+        String createdBy, java.time.Instant updatedAt, String updatedBy
 ) {
 
     public static LeadResponse from(CrmLead lead) {
@@ -30,7 +31,8 @@ public record LeadResponse(
                 lead.getStatus().name(),
                 lead.getDisqualifyReason(),
                 lead.getConvertedOpportunityId(),
-                lead.getCreatedAt()
+                lead.getCreatedAt(),
+                lead.getCreatedBy(), lead.getUpdatedAt(), lead.getUpdatedBy()
         );
     }
 }

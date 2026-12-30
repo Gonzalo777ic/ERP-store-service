@@ -1,10 +1,14 @@
 package com.valeerp.partner;
 
+import org.hibernate.annotations.Filter;
+import org.hibernate.annotations.FilterDef;
+import org.hibernate.annotations.ParamDef;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.DomainExceptionHandler;
 import com.valeerp.kernel.Money;
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,13 +21,16 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 
 /**
@@ -31,8 +38,17 @@ import java.util.Locale;
  * Baja lógica en la raíz; hijos se archivan, nunca delete físico.
  */
 @Entity
+@FilterDef(
+        name = CompanyContext.FILTER,
+        defaultCondition = CompanyContext.FILTER_CONDITION,
+        parameters = @ParamDef(name = CompanyContext.FILTER_PARAM, type = Long.class,
+                resolver = CompanyContext.FilterValue.class),
+        autoEnabled = true,
+        applyToLoadByKey = true
+)
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "partners")
-public class Partner extends SoftDeletable {
+public class Partner extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -49,20 +65,17 @@ public class Partner extends SoftDeletable {
     private String tradeName;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "document_type", nullable = false, length = 32)
+    @Column(name = "document_type", length = 32)
     private DocumentType documentType;
 
-    @Column(name = "document_number", nullable = false, length = 64)
+    @Column(name = "document_number", length = 64)
     private String documentNumber;
 
-    @Column(length = 120)
+    @Column(length = PartnerCustomerPolicy.EMAIL_LENGTH)
     private String email;
 
     @Column(length = 60)
     private String phone;
-
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
@@ -94,7 +107,31 @@ public class Partner extends SoftDeletable {
     @OneToMany(mappedBy = "partner", cascade = CascadeType.ALL)
     private List<PartnerBankAccount> bankAccounts = new ArrayList<>();
 
+    @Transient
+    private Map<String, String> changeBaseline;
+
+    @Transient
+    private boolean newlyCreated;
+
     protected Partner() {
+    }
+
+    @PostPersist
+    void markNewlyCreated() {
+        newlyCreated = true;
+    }
+
+    boolean isNewlyCreated() {
+        return newlyCreated;
+    }
+
+    Map<String, String> changeBaseline() {
+        return changeBaseline;
+    }
+
+    void rememberBaseline(Map<String, String> baseline) {
+        changeBaseline = baseline;
+        newlyCreated = false;
     }
 
     public static Partner register(PartnerType type, String name, String tradeName,
@@ -120,8 +157,34 @@ public class Partner extends SoftDeletable {
         partner.documentNumber = documentNumber.trim();
         partner.email = blankToNull(email);
         partner.phone = blankToNull(phone);
-        partner.createdAt = createdAt;
         return partner;
+    }
+
+    /** Cliente de tienda en línea que aún no informó documento. */
+    static Partner registerCustomer(String name, String tradeName, DocumentType documentType,
+                                    String documentNumber, String email, String phone, Instant createdAt) {
+        if (name == null || name.isBlank()) {
+            throw new DomainException("El partner exige un nombre");
+        }
+        Partner partner = new Partner();
+        partner.partnerType = PartnerType.CUSTOMER;
+        partner.name = name.trim();
+        partner.tradeName = blankToNull(tradeName);
+        if (documentType != null && documentNumber != null && !documentNumber.isBlank()) {
+            partner.changeDocument(documentType, documentNumber);
+        }
+        partner.changeContactChannels(email, phone);
+        return partner;
+    }
+
+    public boolean hasDocument() {
+        return documentType != null && documentNumber != null;
+    }
+
+    public PartnerAddress primaryAddress() {
+        List<PartnerAddress> active = activeAddresses();
+        return active.stream().filter(PartnerAddress::isPrimaryAddress).findFirst()
+                .orElse(active.isEmpty() ? null : active.get(0));
     }
 
     public void rename(String name, String tradeName) {
@@ -163,6 +226,28 @@ public class Partner extends SoftDeletable {
         PartnerAddress address = PartnerAddress.create(this, kind, line, city, region, postalCode, country, primary);
         addresses.add(address);
         return address;
+    }
+
+    public void changePrimaryAddressLine(String line, Actor actor, Instant when) {
+        PartnerAddress current = null;
+        for (PartnerAddress address : activeAddresses()) {
+            if (address.isPrimaryAddress()) {
+                current = address;
+                break;
+            }
+        }
+        boolean blank = line == null || line.isBlank();
+        if (current == null) {
+            if (!blank) {
+                addAddress(AddressKind.OTHER, line, null, null, null, null, true);
+            }
+            return;
+        }
+        if (blank) {
+            current.retire(actor, when);
+            return;
+        }
+        current.changeLine(line);
     }
 
     public PartnerContact addContact(String fullName, String email, String phone, String roleLabel) {
@@ -299,10 +384,6 @@ public class Partner extends SoftDeletable {
 
     public String getPhone() {
         return phone;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 
     public PartnerCategory getCategory() {

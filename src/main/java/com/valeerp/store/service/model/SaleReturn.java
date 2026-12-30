@@ -1,5 +1,8 @@
 package com.valeerp.store.service.model;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.valeerp.kernel.DomainException;
@@ -29,8 +32,9 @@ import java.util.List;
  * RMA / devolución. Libro con reverso; no delete físico de filas.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "sale_returns")
-public class SaleReturn {
+public class SaleReturn extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

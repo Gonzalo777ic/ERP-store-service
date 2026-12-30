@@ -1,5 +1,8 @@
 package com.valeerp.helpdesk;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.DomainExceptionHandler;
@@ -25,8 +28,9 @@ import java.util.List;
  * Ticket de helpdesk. Libro con estados; adjuntos son metadatos soft-delete.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "helpdesk_tickets")
-public class HelpdeskTicket {
+public class HelpdeskTicket extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

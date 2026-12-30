@@ -22,5 +22,7 @@ public interface CrmOpportunityRepository extends JpaRepository<CrmOpportunity, 
 
     List<CrmOpportunity> findByPipelineIdAndStatusOrderByCreatedAtAsc(Long pipelineId, OpportunityStatus status);
 
+    long countByPipelineIdAndStatus(Long pipelineId, OpportunityStatus status);
+
     long countByPipelineIdAndStageIdAndStatus(Long pipelineId, Long stageId, OpportunityStatus status);
 }

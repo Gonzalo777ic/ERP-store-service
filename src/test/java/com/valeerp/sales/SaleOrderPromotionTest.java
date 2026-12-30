@@ -32,6 +32,31 @@ class SaleOrderPromotionTest {
     }
 
     @Test
+    void splitsIncludedTaxLikeDirectSales() {
+        Instant now = Instant.parse("2026-11-10T12:00:00Z");
+        SaleOrder order = SaleOrder.draft(
+                10L, null, PEN, now.plus(7, ChronoUnit.DAYS),
+                InvoicingPolicy.ORDERED, null, now
+        );
+        Money unit = Money.of(new BigDecimal("118.00"), PEN);
+        BigDecimal rate = new BigDecimal("0.18");
+        Discount discount = Discount.of(DiscountKind.PERCENT, new BigDecimal("10"));
+
+        order.addLine(1L, "Producto A", 2, unit, null, discount, 1L, rate);
+        order.applyGlobalDiscount(Discount.of(DiscountKind.FIXED_AMOUNT, new BigDecimal("12.40")));
+
+        PricedLine sale = PricedLine.draft(unit, 2, rate, null, null, discount)
+                .withGlobalShare(Money.of(new BigDecimal("12.40"), PEN));
+        assertEquals(new BigDecimal("200.00"), order.getTotalAmount());
+        assertEquals(new BigDecimal("169.49"), order.getBaseAmount());
+        assertEquals(new BigDecimal("30.51"), order.getTaxAmount());
+        assertEquals(sale.net().amount(), order.getTotalAmount());
+        assertEquals(sale.base().amount(), order.getBaseAmount());
+        assertEquals(sale.tax().amount(), order.getTaxAmount());
+        assertEquals(new BigDecimal("15.25"), SaleOrderMetrics.manualDiscountPercent(order));
+    }
+
+    @Test
     void appliesPercentPromotionInsideAggregate() {
         Instant now = Instant.parse("2026-11-10T12:00:00Z");
         SaleOrder order = SaleOrder.draft(

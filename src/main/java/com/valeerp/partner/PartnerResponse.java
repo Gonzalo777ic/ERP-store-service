@@ -20,7 +20,8 @@ public record PartnerResponse(
         List<PartnerAddressResponse> addresses,
         List<PartnerContactResponse> contacts,
         List<String> tags,
-        List<PartnerBankAccountResponse> bankAccounts
+        List<PartnerBankAccountResponse> bankAccounts,
+        String createdBy, java.time.Instant updatedAt, String updatedBy
 ) {
 
     public static PartnerResponse from(Partner partner) {
@@ -29,7 +30,7 @@ public record PartnerResponse(
                 partner.getPartnerType().name(),
                 partner.getName(),
                 partner.getTradeName(),
-                partner.getDocumentType().name(),
+                partner.getDocumentType() == null ? null : partner.getDocumentType().name(),
                 partner.getDocumentNumber(),
                 partner.getEmail(),
                 partner.getPhone(),
@@ -41,7 +42,8 @@ public record PartnerResponse(
                 partner.activeAddresses().stream().map(PartnerAddressResponse::from).toList(),
                 partner.activeContacts().stream().map(PartnerContactResponse::from).toList(),
                 partner.activeTags().stream().map(PartnerTag::getLabel).toList(),
-                partner.activeBankAccounts().stream().map(PartnerBankAccountResponse::from).toList()
+                partner.activeBankAccounts().stream().map(PartnerBankAccountResponse::from).toList(),
+                partner.getCreatedBy(), partner.getUpdatedAt(), partner.getUpdatedBy()
         );
     }
 }

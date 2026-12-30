@@ -1,32 +1,29 @@
 package com.valeerp.store.service.model;
 
+import lombok.Getter;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import org.hibernate.annotations.SQLRestriction;
 
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
 @Entity
-@Table(name = "store_schedule_exceptions", uniqueConstraints = {
-        @UniqueConstraint(columnNames = "exception_date")
-})
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class StoreScheduleException extends SoftDeletable {
+@Filter(name = CompanyContext.FILTER)
+@Table(name = "store_schedule_exceptions")
+@SQLRestriction("deleted_at IS NULL")
+@Getter
+public class StoreScheduleException extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "exception_date", nullable = false, unique = true)
+    @Column(name = "exception_date", nullable = false)
     private LocalDate date;
 
     @JsonProperty("isClosed")
@@ -57,4 +54,21 @@ public class StoreScheduleException extends SoftDeletable {
         }
     }
 
+    protected StoreScheduleException() {
+    }
+
+    public static StoreScheduleException schedule(StoreMasterData.ScheduleExceptionRequest request) {
+        StoreScheduleException exception = new StoreScheduleException();
+        exception.date = request.date();
+        exception.revise(request);
+        return exception;
+    }
+
+    public void revise(StoreMasterData.ScheduleExceptionRequest request) {
+        isClosed = request.isClosed();
+        openingTime = request.openingTime();
+        closingTime = request.closingTime();
+        reason = request.reason();
+        validate();
+    }
 }

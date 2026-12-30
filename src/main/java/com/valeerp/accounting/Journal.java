@@ -1,5 +1,10 @@
 package com.valeerp.accounting;
 
+import jakarta.persistence.EntityListeners;
+import com.valeerp.kernel.company.CompanyGuard;
+import com.valeerp.kernel.company.CompanyOwned;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.SoftDeletable;
@@ -21,8 +26,10 @@ import java.util.Objects;
  * {@code companyId} es referencia local; sin Feign a auth. Maestro con soft-delete.
  */
 @Entity
+@EntityListeners(CompanyGuard.class)
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "accounting_journals")
-public class Journal extends SoftDeletable {
+public class Journal extends SoftDeletable implements CompanyOwned {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -44,9 +51,6 @@ public class Journal extends SoftDeletable {
     @Column(name = "default_account_id")
     private Long defaultAccountId;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
-
     protected Journal() {
     }
 
@@ -59,7 +63,6 @@ public class Journal extends SoftDeletable {
         Journal journal = new Journal();
         journal.companyId = requireCompanyId(companyId);
         journal.applyIdentity(code, name, kind, defaultAccountId);
-        journal.createdAt = createdAt == null ? Instant.now() : createdAt;
         return journal;
     }
 
@@ -104,10 +107,6 @@ public class Journal extends SoftDeletable {
 
     public Long getDefaultAccountId() {
         return defaultAccountId;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 
     private void applyIdentity(String rawCode, String rawName, JournalKind kind, Long defaultAccountId) {

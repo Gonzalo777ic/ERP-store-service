@@ -47,6 +47,11 @@ public class CommissionService {
     @Transactional
     public CommissionRule updateRule(Long id, CommissionRuleRequest request) {
         CommissionRule rule = requireRule(id);
+        ruleRepository.findByCode(request.code() == null ? "" : request.code().trim().toUpperCase())
+                .filter(existing -> !id.equals(existing.getId()))
+                .ifPresent(existing -> {
+                    throw new DomainException("Ya existe una regla con código " + existing.getCode());
+                });
         rule.rename(request.code(), request.name(), request.percentRate(), request.description());
         return ruleRepository.save(rule);
     }
@@ -78,6 +83,10 @@ public class CommissionService {
                 .orElseThrow(() -> new DomainException(DomainExceptionHandler.NOT_FOUND_CODE, "Comisión no encontrada"));
         commission.cancel(timeProvider.now());
         return commissionRepository.save(commission);
+    }
+
+    public List<SalesCommission> listAll() {
+        return commissionRepository.findAllByOrderByAccruedAtDesc();
     }
 
     public List<SalesCommission> listBySeller(Long sellerId) {

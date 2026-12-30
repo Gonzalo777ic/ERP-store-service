@@ -1,0 +1,27 @@
+---
+description: Límites de bounded contexts y contratos entre servicios
+globs: "**/*.java"
+alwaysApply: false
+---
+
+# Contextos
+
+Cada modelo vive en un solo contexto. Un concepto con dos entidades en dos servicios es un error de diseño.
+
+| Contexto | Posee | No posee |
+|---|---|---|
+| Identidad | Credencial, rol, sesión | `supplierId`, ficha comercial, dirección de cliente |
+| Catálogo | Producto vendible, marca, categoría, atributo, precio de lista | Cantidad física, proveedor |
+| Inventario | Lote, almacén, movimiento, umbral, alerta de stock | Precio de venta, orden de compra |
+| Abastecimiento | Proveedor, cotización, orden de compra, recepción | Stock; la recepción emite un hecho, inventario lo aplica |
+| Pedido | Carrito confirmado, checkout, estado del pedido ecommerce | Venta fiscal, asiento |
+| Ventas | Venta, detalle, promoción aplicada, devolución, comprobante | Stock, diario contable |
+| Cobranza | Cuenta por cobrar, cuota, cobro | Cálculo del IGV de la venta |
+| Tienda | Horario, anuncio, cierre extraordinario | Copias en inventario y en ventas |
+| Contabilidad | Asiento, línea, plan de cuentas | Se dispara por un hecho, no dentro de `SaleService` |
+
+- Entre contextos solo circula un id y un contrato publicado, o un evento (`GoodsReceived`, `SaleConfirmed`, `ReturnConfirmed`). Sin `@ManyToOne` cruzando bases.
+- El contexto consumidor guarda una proyección local de solo lectura. No confía en el subtotal que calcula el navegador.
+- El controlador no es el caso de uso: traduce HTTP y llama a la aplicación. No devuelve la entidad JPA.
+- Identidad no importa paquetes `inventory` ni `store`. El paquete raíz del servicio coincide con su contexto.
+- Feign, URL y puerto viven en configuración. Un fallo de otro contexto se propaga como error de aplicación, no como lista vacía.

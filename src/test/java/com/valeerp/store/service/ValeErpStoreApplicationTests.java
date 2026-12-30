@@ -1,10 +1,9 @@
 package com.valeerp.store.service;
 
+import com.valeerp.support.IntegrationTestSupport;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
-class ValeErpStoreApplicationTests {
+class ValeErpStoreApplicationTests extends IntegrationTestSupport {
 
     @Test
     void contextLoads() {

@@ -29,4 +29,9 @@ public final class DispatchGuideRequests {
 
     public record AssignDeliveryRequest(Long carrierId, String scope, String medium) {
     }
+
+    /** Los campos se exigen en el agregado según el resultado de la entrega. */
+    public record DeliveryProofRequest(String outcome, String receiverName, String observations,
+                                       String failureReason) {
+    }
 }

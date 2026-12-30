@@ -1,5 +1,8 @@
 package com.valeerp.payable;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import jakarta.persistence.Column;
@@ -19,8 +22,9 @@ import java.time.LocalDate;
 import java.util.Objects;
 
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "accounts_payable_installments")
-public class PayableInstallment {
+public class PayableInstallment extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -92,6 +96,15 @@ public class PayableInstallment {
         this.paidAmount = this.paidAmount.add(applied.amount());
         refreshStatus();
         return available.minus(applied);
+    }
+
+    void resetPayments() {
+        this.paidAmount = BigDecimal.ZERO;
+        refreshStatus();
+    }
+
+    public Money pending() {
+        return expected().minus(paid());
     }
 
     public Money expected() {

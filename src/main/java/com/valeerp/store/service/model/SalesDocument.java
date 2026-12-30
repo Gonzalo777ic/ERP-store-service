@@ -1,19 +1,21 @@
 package com.valeerp.store.service.model;
 
+import lombok.Getter;
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
-import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "sales_documents")
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
-public class SalesDocument {
+@Getter
+public class SalesDocument extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -22,7 +24,6 @@ public class SalesDocument {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "sale_id", nullable = false)
     @JsonIgnore
-    @ToString.Exclude
     private Sale sale;
 
     @Enumerated(EnumType.STRING)
@@ -42,8 +43,8 @@ public class SalesDocument {
     @Column(nullable = false, length = 20)
     private SalesDocumentStatus status;
 
-    @Column(name = "total_amount", nullable = false)
-    private Double totalAmount;
+    @Column(name = "total_amount", nullable = false, precision = 19, scale = 2)
+    private BigDecimal totalAmount;
 
 
     @Column(name = "digest_value")
@@ -74,5 +75,22 @@ public class SalesDocument {
         }
         this.status = SalesDocumentStatus.VOIDED;
         this.responseMessage = reason;
+    }
+
+    protected SalesDocument() {
+    }
+
+    public static SalesDocument issue(Sale sale, SalesDocumentType type, String series, String number,
+                                      BigDecimal totalAmount, String message) {
+        SalesDocument document = new SalesDocument();
+        document.sale = sale;
+        document.type = type;
+        document.series = series;
+        document.number = number;
+        document.issueDate = LocalDateTime.now();
+        document.status = SalesDocumentStatus.ISSUED;
+        document.totalAmount = totalAmount == null ? BigDecimal.ZERO : totalAmount;
+        document.responseMessage = message;
+        return document;
     }
 }

@@ -17,11 +17,20 @@ public class PosReturnService {
     private final PosTicketRepository ticketRepository;
     private final PosReversalDocumentRepository reversalRepository;
     private final TimeProvider timeProvider;
+    private final PosCashLedger cashLedger;
+    private final PosAccountingEvents accounting;
+    private final PosStockLedger stock;
 
     public PosReturnService(PosReturnRepository returnRepository,
                             PosTicketRepository ticketRepository,
                             PosReversalDocumentRepository reversalRepository,
-                            TimeProvider timeProvider) {
+                            TimeProvider timeProvider,
+                            PosCashLedger cashLedger,
+                            PosAccountingEvents accounting,
+                            PosStockLedger stock) {
+        this.stock = stock;
+        this.accounting = accounting;
+        this.cashLedger = cashLedger;
         this.returnRepository = returnRepository;
         this.ticketRepository = ticketRepository;
         this.reversalRepository = reversalRepository;
@@ -37,7 +46,12 @@ public class PosReturnService {
         return returnRepository.findByTicketId(ticketId);
     }
 
-    public Page<PosReturn> list(Long ticketId, Pageable pageable) {
+    public Page<PosReturn> list(Long ticketId, Long posConfigId, Pageable pageable) {
+        if (posConfigId != null) {
+            return ticketId == null
+                    ? returnRepository.findByPosConfig(posConfigId, pageable)
+                    : returnRepository.findByPosConfigAndTicket(posConfigId, ticketId, pageable);
+        }
         if (ticketId == null) {
             return returnRepository.findAll(pageable);
         }
@@ -84,6 +98,9 @@ public class PosReturnService {
                 timeProvider.now()
         );
         reversalRepository.save(reversal);
+        cashLedger.recordRefund(ticket, posReturn);
+        accounting.refunded(ticket, posReturn);
+        stock.restock(ticket, posReturn);
         ticketRepository.save(ticket);
         return returnRepository.save(posReturn);
     }

@@ -6,6 +6,8 @@ public record ActivityCreateRequest(
         String type,
         String subject,
         String notes,
-        Instant dueAt
+        Instant dueAt,
+        Instant reminderAt,
+        Long assigneeUserId
 ) {
 }

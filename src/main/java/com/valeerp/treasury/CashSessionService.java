@@ -40,6 +40,10 @@ public class CashSessionService {
                         DomainExceptionHandler.NOT_FOUND_CODE, "Sesión de caja no encontrada"));
     }
 
+    public CashSessionBalance balanceOf(CashSession session) {
+        return cashMovementService.balanceForSession(session);
+    }
+
     public CashSession requireOpenForRegister(Long cashRegisterId) {
         return cashSessionRepository.findByCashRegisterIdAndStatus(cashRegisterId, CashSessionStatus.OPEN)
                 .orElseThrow(() -> new DomainException("La caja no tiene sesión abierta"));

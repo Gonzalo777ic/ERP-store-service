@@ -1,5 +1,7 @@
 package com.valeerp.store.service.controller;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.store.service.model.SalesDocument;
 import com.valeerp.store.service.model.SalesDocumentType;
 import com.valeerp.store.service.service.SalesDocumentService;
@@ -20,6 +22,7 @@ public class SalesDocumentController {
      * Endpoint para EMITIR (Crear) el documento.
      * POST /api/sales-documents/issue?saleId=123&type=FACTURA
      */
+    @RequiresPermission(WritePermission.SALES_DOCUMENT_CREATE)
     @PostMapping("/issue")
     public ResponseEntity<SalesDocument> issue(
             @RequestParam Long saleId,

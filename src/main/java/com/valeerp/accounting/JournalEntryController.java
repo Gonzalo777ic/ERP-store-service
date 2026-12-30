@@ -1,9 +1,12 @@
 package com.valeerp.accounting;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,12 +20,24 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/accounting/journal-entries")
+@PreAuthorize(AccountingRoles.READ)
 public class JournalEntryController {
 
     private final JournalEntryService journalEntryService;
 
-    public JournalEntryController(JournalEntryService journalEntryService) {
+    private final ManualEntryService manualEntryService;
+
+    public JournalEntryController(JournalEntryService journalEntryService, ManualEntryService manualEntryService) {
         this.journalEntryService = journalEntryService;
+        this.manualEntryService = manualEntryService;
+    }
+
+    @RequiresPermission(WritePermission.ACCOUNTING_ENTRY_CREATE)
+    @PostMapping("/manual")
+    @PreAuthorize(AccountingRoles.WRITE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public JournalEntryResponse createManual(@RequestBody ManualEntryService.Request request) {
+        return manualEntryService.create(request);
     }
 
     @GetMapping
@@ -42,18 +57,24 @@ public class JournalEntryController {
         return journalEntryService.byReference(reference).stream().map(JournalEntryResponse::from).toList();
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_ENTRY_CREATE)
     @PostMapping
+    @PreAuthorize(AccountingRoles.WRITE)
     @ResponseStatus(HttpStatus.CREATED)
     public JournalEntryResponse create(@RequestBody JournalEntryDraftRequest request) {
         return JournalEntryResponse.from(journalEntryService.createDraft(request));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_ENTRY_WRITE)
     @PostMapping("/{id}/post")
+    @PreAuthorize(AccountingRoles.WRITE)
     public JournalEntryResponse post(@PathVariable Long id) {
         return JournalEntryResponse.from(journalEntryService.post(id));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_ENTRY_WRITE)
     @PostMapping("/{id}/void")
+    @PreAuthorize(AccountingRoles.WRITE)
     public JournalEntryResponse voidEntry(@PathVariable Long id,
                                           @RequestBody(required = false) VoidEntryRequest request) {
         return JournalEntryResponse.from(journalEntryService.voidPosted(

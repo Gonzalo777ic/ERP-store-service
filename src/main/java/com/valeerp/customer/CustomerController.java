@@ -1,5 +1,8 @@
 package com.valeerp.customer;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.SelfServiceEndpoint;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import com.valeerp.partner.PartnerDocumentPolicy;
 import org.springframework.data.domain.Pageable;
@@ -45,12 +48,14 @@ public class CustomerController {
         return CustomerResponse.from(customerService.require(id));
     }
 
+    @SelfServiceEndpoint
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CustomerResponse register(@RequestBody CustomerProfileRequest profile) {
         return CustomerResponse.from(customerService.register(profile));
     }
 
+    @RequiresPermission(WritePermission.SALES_CLIENT_UNLINK)
     @PostMapping("/{id}/retire")
     public ResponseEntity<Void> retire(@PathVariable Long id) {
         customerService.retire(id);

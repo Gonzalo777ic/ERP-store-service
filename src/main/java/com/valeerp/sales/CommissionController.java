@@ -1,5 +1,7 @@
 package com.valeerp.sales;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,17 +31,20 @@ public class CommissionController {
         return commissionService.listRules().stream().map(CommissionRuleResponse::from).toList();
     }
 
+    @RequiresPermission(WritePermission.SALES_COMMISSION_CREATE)
     @PostMapping("/rules")
     @ResponseStatus(HttpStatus.CREATED)
     public CommissionRuleResponse createRule(@RequestBody CommissionRuleRequest request) {
         return CommissionRuleResponse.from(commissionService.createRule(request));
     }
 
+    @RequiresPermission(WritePermission.SALES_COMMISSION_WRITE)
     @PutMapping("/rules/{id}")
     public CommissionRuleResponse updateRule(@PathVariable Long id, @RequestBody CommissionRuleRequest request) {
         return CommissionRuleResponse.from(commissionService.updateRule(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_COMMISSION_UNLINK)
     @PostMapping("/rules/{id}/retire")
     public ResponseEntity<Void> retireRule(@PathVariable Long id) {
         commissionService.retireRule(id);
@@ -60,9 +65,10 @@ public class CommissionController {
         if (saleOrderId != null) {
             return commissionService.listBySaleOrder(saleOrderId).stream().map(SalesCommissionResponse::from).toList();
         }
-        return List.of();
+        return commissionService.listAll().stream().map(SalesCommissionResponse::from).toList();
     }
 
+    @RequiresPermission(WritePermission.SALES_COMMISSION_WRITE)
     @PostMapping("/{id}/cancel")
     public SalesCommissionResponse cancel(@PathVariable Long id) {
         return SalesCommissionResponse.from(commissionService.cancel(id));

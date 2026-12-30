@@ -1,5 +1,7 @@
 package com.valeerp.accounting;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -39,17 +41,20 @@ public class JournalController {
         return JournalResponse.from(journalService.require(id));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_JOURNAL_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public JournalResponse create(@RequestBody JournalCreateRequest request) {
         return JournalResponse.from(journalService.create(request));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_JOURNAL_WRITE)
     @PutMapping("/{id}")
     public JournalResponse update(@PathVariable Long id, @RequestBody JournalUpdateRequest request) {
         return JournalResponse.from(journalService.update(id, request));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_JOURNAL_UNLINK)
     @PostMapping("/{id}/retire")
     public ResponseEntity<Void> retire(@PathVariable Long id) {
         journalService.retire(id);

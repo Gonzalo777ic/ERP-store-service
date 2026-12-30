@@ -12,7 +12,8 @@ public record CatalogPromotionResponse(
         String currency,
         Instant startsAt,
         Instant endsAt,
-        Instant createdAt
+        Instant createdAt,
+        String createdBy, java.time.Instant updatedAt, String updatedBy
 ) {
 
     public static CatalogPromotionResponse from(CatalogPromotion promotion) {
@@ -25,7 +26,8 @@ public record CatalogPromotionResponse(
                 promotion.getCurrency(),
                 promotion.getStartsAt(),
                 promotion.getEndsAt(),
-                promotion.getCreatedAt()
+                promotion.getCreatedAt(),
+                promotion.getCreatedBy(), promotion.getUpdatedAt(), promotion.getUpdatedBy()
         );
     }
 }

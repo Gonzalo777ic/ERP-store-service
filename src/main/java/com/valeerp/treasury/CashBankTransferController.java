@@ -1,5 +1,7 @@
 package com.valeerp.treasury;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -46,17 +48,26 @@ public class CashBankTransferController {
         return CashBankTransferResponse.from(cashBankTransferService.require(id));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_TRANSFER_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CashBankTransferResponse create(@RequestBody CashBankTransferCreateRequest request) {
         return CashBankTransferResponse.from(cashBankTransferService.create(request));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_TRANSFER_WRITE)
     @PostMapping("/{id}/post")
     public CashBankTransferResponse post(@PathVariable Long id) {
         return CashBankTransferResponse.from(cashBankTransferService.post(id));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_TRANSFER_WRITE)
+    @PostMapping("/{id}/discard")
+    public CashBankTransferResponse discard(@PathVariable Long id) {
+        return CashBankTransferResponse.from(cashBankTransferService.discard(id));
+    }
+
+    @RequiresPermission(WritePermission.ACCOUNTING_TRANSFER_WRITE)
     @PostMapping("/{id}/void")
     public CashBankTransferResponse voidTransfer(
             @PathVariable Long id,

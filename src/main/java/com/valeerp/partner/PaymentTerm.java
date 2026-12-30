@@ -1,7 +1,9 @@
 package com.valeerp.partner;
 
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -13,8 +15,9 @@ import jakarta.persistence.Table;
  * Condición de pago de la ficha comercial Partner (nunca en auth User).
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "payment_terms")
-public class PaymentTerm extends SoftDeletable {
+public class PaymentTerm extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

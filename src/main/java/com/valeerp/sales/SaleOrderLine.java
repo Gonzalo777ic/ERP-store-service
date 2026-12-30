@@ -1,5 +1,8 @@
 package com.valeerp.sales;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import jakarta.persistence.Column;
@@ -20,8 +23,9 @@ import java.math.BigDecimal;
  * Línea del pedido/cotización. Totales derivados; el subtotal del cliente se ignora.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "sale_order_lines")
-public class SaleOrderLine {
+public class SaleOrderLine extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -85,6 +89,12 @@ public class SaleOrderLine {
     @Column(name = "promotion_value", precision = 19, scale = 4)
     private BigDecimal promotionValue;
 
+    @Column(name = "unit_cost", precision = 19, scale = 2)
+    private BigDecimal unitCost;
+
+    @Column(name = "delivered_quantity")
+    private Integer deliveredQuantity;
+
     protected SaleOrderLine() {
     }
 
@@ -125,6 +135,42 @@ public class SaleOrderLine {
         line.applyExplicitDiscountSnapshot(explicitDiscount);
         line.recalculatePreGlobal();
         return line;
+    }
+
+    void recordUnitCost(Money cost) {
+        this.unitCost = cost == null ? null : cost.amount();
+    }
+
+    void registerDelivery(int delivered) {
+        if (delivered <= 0) {
+            throw new DomainException("La cantidad entregada debe ser mayor que cero");
+        }
+        if (delivered > getPendingQuantity()) {
+            throw new DomainException("La entrega supera la cantidad pendiente de " + productName);
+        }
+        this.deliveredQuantity = getDeliveredQuantity() + delivered;
+    }
+
+    public BigDecimal getUnitCost() {
+        return unitCost;
+    }
+
+    public int getDeliveredQuantity() {
+        return deliveredQuantity == null ? 0 : deliveredQuantity;
+    }
+
+    public int getPendingQuantity() {
+        return quantity - getDeliveredQuantity();
+    }
+
+    PromotionSpec promotionSpec() {
+        return promotionKind == null
+                ? null
+                : new PromotionSpec(promotionId, promotionKind, promotionValue, saleOrder.getCurrency());
+    }
+
+    Discount explicitDiscountSpec() {
+        return explicitDiscountKind == null ? Discount.none() : Discount.of(explicitDiscountKind, explicitDiscountValue);
     }
 
     void changeQuantity(int quantity) {
@@ -173,17 +219,18 @@ public class SaleOrderLine {
     }
 
     /**
-     * Aplica la cuota de descuento global y calcula el impuesto con la tasa del catálogo fiscal.
+     * Aplica la cuota de descuento global y desglosa el impuesto incluido en el precio,
+     * igual que {@link PricedLine#withGlobalShare}.
      */
     void applyGlobalShareAndTax(Money globalShare) {
-        Money preGlobal = Money.of(this.baseAmount, saleOrder.getCurrency());
+        Money preGlobal = preGlobalNetMoney();
         Money share = globalShare == null ? Money.zero(saleOrder.getCurrency()) : globalShare.cappedAt(preGlobal);
-        Money untaxed = preGlobal.minus(share);
-        Money tax = untaxed.times(taxRate);
+        Money net = preGlobal.minus(share);
+        Money tax = net.includedTax(taxRate);
         this.globalDiscountShare = share.amount();
-        this.baseAmount = untaxed.amount();
+        this.baseAmount = net.minus(tax).amount();
         this.taxAmount = tax.amount();
-        this.lineTotal = untaxed.plus(tax).amount();
+        this.lineTotal = net.amount();
     }
 
     Money unitPriceMoney() {
@@ -203,7 +250,7 @@ public class SaleOrderLine {
     }
 
     Money preGlobalNetMoney() {
-        return Money.of(baseAmount, saleOrder.getCurrency());
+        return grossMoney().minus(promotionAndLineDiscountMoney());
     }
 
     Money taxMoney() {
@@ -309,29 +356,23 @@ public class SaleOrderLine {
     }
 
     /**
-     * Calcula bruto, descuentos de línea/promo y neto imponible previo al descuento global.
-     * Guarda el neto en {@code baseAmount} temporalmente hasta {@link #applyGlobalShareAndTax}.
+     * Calcula bruto, descuentos de línea/promo y neto con impuesto incluido previo al descuento global.
+     * {@link #applyGlobalShareAndTax} completa después el desglose de base e impuesto.
      */
     void recalculatePreGlobal() {
         Money unit = unitPriceMoney();
         Money gross = unit.times(quantity);
-        PromotionSpec spec = promotionKind == null
-                ? null
-                : new PromotionSpec(promotionId, promotionKind, promotionValue, saleOrder.getCurrency());
-        Money promoDiscount = LinePromotionCalculator.discountOf(unit, quantity, spec);
-        Money afterPromo = gross.minus(promoDiscount.cappedAt(gross));
-        Discount explicit = explicitDiscountKind == null
-                ? Discount.none()
-                : Discount.of(explicitDiscountKind, explicitDiscountValue);
-        Money explicitDisc = explicit.applyTo(afterPromo);
-        Money untaxed = afterPromo.minus(explicitDisc);
+        Money promoDiscount = LinePromotionCalculator.discountOf(unit, quantity, promotionSpec()).cappedAt(gross);
+        Money afterPromo = gross.minus(promoDiscount);
+        Money explicitDisc = explicitDiscountSpec().applyTo(afterPromo);
+        Money net = afterPromo.minus(explicitDisc);
         Money lineDiscTotal = promoDiscount.plus(explicitDisc);
         this.lineGross = gross.amount();
         this.lineDiscount = lineDiscTotal.amount();
         this.globalDiscountShare = BigDecimal.ZERO.setScale(Money.SCALE, Money.ROUNDING);
-        this.baseAmount = untaxed.amount();
+        this.baseAmount = net.amount();
         this.taxAmount = BigDecimal.ZERO.setScale(Money.SCALE, Money.ROUNDING);
-        this.lineTotal = untaxed.amount();
+        this.lineTotal = net.amount();
     }
 
     @Override

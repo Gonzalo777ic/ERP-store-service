@@ -1,8 +1,10 @@
 package com.valeerp.crm;
 
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.DomainException;
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -24,8 +26,9 @@ import java.util.Locale;
  * Pipeline comercial configurable. Maestro con soft-delete; etapas hijas se archivan con la raíz.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "crm_pipelines")
-public class CrmPipeline extends SoftDeletable {
+public class CrmPipeline extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -40,9 +43,6 @@ public class CrmPipeline extends SoftDeletable {
     @Column(length = 400)
     private String description;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
-
     @OneToMany(mappedBy = "pipeline", cascade = CascadeType.ALL)
     @OrderBy("sequenceNo ASC")
     private List<CrmPipelineStage> stages = new ArrayList<>();
@@ -53,7 +53,6 @@ public class CrmPipeline extends SoftDeletable {
     public static CrmPipeline open(String code, String name, String description, Instant createdAt) {
         CrmPipeline pipeline = new CrmPipeline();
         pipeline.applyIdentity(code, name, description);
-        pipeline.createdAt = createdAt;
         return pipeline;
     }
 
@@ -61,7 +60,8 @@ public class CrmPipeline extends SoftDeletable {
         applyIdentity(code, name, description);
     }
 
-    public CrmPipelineStage addStage(String code, String name, Integer sequenceNo, StageOutcome outcome) {
+    public CrmPipelineStage addStage(String code, String name, Integer sequenceNo, StageOutcome outcome,
+                                    Integer probability) {
         String normalized = normalizeCode(code);
         boolean exists = activeStages().stream().anyMatch(stage -> stage.sameCode(normalized));
         if (exists) {
@@ -69,11 +69,13 @@ public class CrmPipeline extends SoftDeletable {
         }
         int sequence = sequenceNo == null ? nextSequence() : sequenceNo;
         CrmPipelineStage stage = CrmPipelineStage.create(this, normalized, name, sequence, outcome);
+        stage.changeProbability(probability);
         stages.add(stage);
         return stage;
     }
 
-    public void updateStage(Long stageId, String code, String name, Integer sequenceNo, StageOutcome outcome) {
+    public void updateStage(Long stageId, String code, String name, Integer sequenceNo, StageOutcome outcome,
+                            Integer probability) {
         CrmPipelineStage stage = requireActiveStage(stageId);
         String normalized = normalizeCode(code);
         boolean conflict = activeStages().stream()
@@ -84,6 +86,7 @@ public class CrmPipeline extends SoftDeletable {
         }
         int sequence = sequenceNo == null ? stage.getSequenceNo() : sequenceNo;
         stage.rename(normalized, name, sequence, outcome);
+        stage.changeProbability(probability);
     }
 
     public void retireStage(Long stageId, Actor actor, Instant when) {
@@ -145,10 +148,6 @@ public class CrmPipeline extends SoftDeletable {
 
     public String getDescription() {
         return description;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 
     public List<CrmPipelineStage> getStages() {

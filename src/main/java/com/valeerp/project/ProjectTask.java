@@ -1,5 +1,8 @@
 package com.valeerp.project;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -20,8 +23,9 @@ import java.time.Instant;
  * Tarea del proyecto. Documento con estados; no soft-delete.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "project_tasks")
-public class ProjectTask {
+public class ProjectTask extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

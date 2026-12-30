@@ -1,5 +1,8 @@
 package com.valeerp.accounting;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import jakarta.persistence.Column;
@@ -21,8 +24,9 @@ import java.util.Objects;
  * Línea de asiento. Debe o haber en Money; nunca ambos positivos.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "accounting_journal_entry_lines")
-public class JournalEntryLine {
+public class JournalEntryLine extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -53,6 +57,9 @@ public class JournalEntryLine {
 
     @Column(length = 240)
     private String memo;
+
+    @Column(name = "cost_center_id")
+    private Long costCenterId;
 
     protected JournalEntryLine() {
     }
@@ -93,6 +100,15 @@ public class JournalEntryLine {
         line.currencyCode = debit.currency();
         line.memo = blankToNull(memo);
         return line;
+    }
+
+    JournalEntryLine withCostCenter(Long id) {
+        this.costCenterId = id;
+        return this;
+    }
+
+    public Long getCostCenterId() {
+        return costCenterId;
     }
 
     public Long getId() {

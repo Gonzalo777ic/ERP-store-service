@@ -1,5 +1,7 @@
 package com.valeerp.treasury;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -36,22 +38,26 @@ public class MassVendorPaymentController {
         return MassVendorPaymentResponse.from(massVendorPaymentService.require(id));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_VENDOR_PAYMENT_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public MassVendorPaymentResponse create(@RequestBody MassVendorPaymentCreateRequest request) {
         return MassVendorPaymentResponse.from(massVendorPaymentService.create(request));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_VENDOR_PAYMENT_WRITE)
     @PostMapping("/{id}/confirm")
     public MassVendorPaymentResponse confirm(@PathVariable Long id) {
         return MassVendorPaymentResponse.from(massVendorPaymentService.confirm(id));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_VENDOR_PAYMENT_WRITE)
     @PostMapping("/{id}/post")
     public MassVendorPaymentResponse post(@PathVariable Long id) {
         return MassVendorPaymentResponse.from(massVendorPaymentService.post(id));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_VENDOR_PAYMENT_WRITE)
     @PostMapping("/{id}/cancel")
     public MassVendorPaymentResponse cancel(@PathVariable Long id) {
         return MassVendorPaymentResponse.from(massVendorPaymentService.cancel(id));

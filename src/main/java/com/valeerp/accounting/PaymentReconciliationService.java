@@ -5,9 +5,14 @@ import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.DomainExceptionHandler;
 import com.valeerp.kernel.Money;
 import com.valeerp.kernel.TimeProvider;
+import com.valeerp.treasury.PaymentMethod;
+import com.valeerp.treasury.PaymentMethodService;
+import com.valeerp.treasury.SettlementEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,10 +28,16 @@ public class PaymentReconciliationService {
     private final InvoiceDocumentRepository invoiceRepository;
     private final PaymentRepository paymentRepository;
     private final TimeProvider timeProvider;
+    private final ApplicationEventPublisher events;
+    private final PaymentMethodService paymentMethodService;
 
     public PaymentReconciliationService(InvoiceDocumentRepository invoiceRepository,
                                         PaymentRepository paymentRepository,
-                                        TimeProvider timeProvider) {
+                                        TimeProvider timeProvider,
+                                        ApplicationEventPublisher events,
+                                        PaymentMethodService paymentMethodService) {
+        this.paymentMethodService = paymentMethodService;
+        this.events = events;
         this.invoiceRepository = invoiceRepository;
         this.paymentRepository = paymentRepository;
         this.timeProvider = timeProvider;
@@ -56,13 +67,21 @@ public class PaymentReconciliationService {
                 Money.of(request.amount(), currency),
                 request.referenceNumber()
         );
+        assignMethod(payment, request.paymentMethodId());
         return paymentRepository.save(payment);
     }
 
     @Transactional
-    public Payment confirmPayment(Long id) {
+    public Payment confirmPayment(Long id, Long paymentMethodId) {
         Payment payment = requirePayment(id);
+        assignMethod(payment, paymentMethodId);
         payment.confirm(timeProvider.now());
+        boolean inbound = payment.getDirection() == PaymentDirection.INBOUND;
+        events.publishEvent(new SettlementEvent(
+                inbound ? SettlementEvent.Direction.COLLECTION : SettlementEvent.Direction.PAYMENT,
+                SettlementEvent.Source.RECONCILIATION, payment.getId(), payment.getCompanyId(),
+                payment.getPaymentDate(), payment.amount(), payment.getPaymentMethodId(),
+                (inbound ? "Cobro conciliable #" : "Pago conciliable #") + payment.getId(), false));
         return paymentRepository.save(payment);
     }
 
@@ -78,7 +97,9 @@ public class PaymentReconciliationService {
             if (line.invoiceId() == null) {
                 throw new DomainException("Cada asignación exige invoiceId");
             }
-            amounts.put(line.invoiceId(), Money.of(line.amount(), payment.getCurrencyCode()));
+            if (amounts.put(line.invoiceId(), Money.of(line.amount(), payment.getCurrencyCode())) != null) {
+                throw new DomainException("La factura " + line.invoiceId() + " está repetida");
+            }
         }
 
         Map<Long, InvoiceDocument> invoices = invoiceRepository.findByIdIn(amounts.keySet()).stream()
@@ -87,6 +108,52 @@ public class PaymentReconciliationService {
         payment.reconcile(invoices, amounts);
         invoiceRepository.saveAll(invoices.values());
         return paymentRepository.save(payment);
+    }
+
+    @Transactional
+    public Payment cancelPayment(Long id) {
+        Payment payment = requirePayment(id);
+        payment.cancel();
+        events.publishEvent(SettlementEvent.reversal(
+                payment.getDirection() == PaymentDirection.INBOUND
+                        ? SettlementEvent.Direction.COLLECTION : SettlementEvent.Direction.PAYMENT,
+                SettlementEvent.Source.RECONCILIATION, payment.getId(), payment.getCompanyId()));
+        return paymentRepository.save(payment);
+    }
+
+    /** Facturas pendientes que este pago puede conciliar, con una sugerencia por antigüedad. */
+    @Transactional(readOnly = true)
+    public List<PaymentCandidateResponse> candidates(Long paymentId) {
+        Payment payment = requirePayment(paymentId);
+        Money remaining = payment.unallocated();
+        List<PaymentCandidateResponse> result = new ArrayList<>();
+        List<InvoiceDocument> invoices = invoiceRepository
+                .findByCompanyIdAndPartnerIdAndSideAndStatusOrderByIssueDateAscIdAsc(payment.getCompanyId(),
+                        payment.getPartnerId(), payment.getDirection().expectedInvoiceSide(),
+                        InvoiceDocumentStatus.POSTED);
+        for (InvoiceDocument invoice : invoices) {
+            Money residual = invoice.residual();
+            if (!payment.getCurrencyCode().equals(invoice.getCurrencyCode()) || !residual.isPositive()) {
+                continue;
+            }
+            Money suggested = residual.cappedAt(remaining);
+            remaining = remaining.minus(suggested);
+            result.add(new PaymentCandidateResponse(invoice.getId(), invoice.getDocumentNumber(),
+                    invoice.getIssueDate(), invoice.getDueDate(), invoice.total().amount(), residual.amount(),
+                    suggested.amount(), invoice.getCurrencyCode()));
+        }
+        return result;
+    }
+
+    private void assignMethod(Payment payment, Long paymentMethodId) {
+        if (paymentMethodId == null) {
+            return;
+        }
+        PaymentMethod method = paymentMethodService.require(paymentMethodId);
+        if (method.isRequiresReference() && payment.getReferenceNumber() == null) {
+            throw new DomainException("El método de pago exige referencia");
+        }
+        payment.payWith(method.getId());
     }
 
     private static void requireCompany(Long companyId) {

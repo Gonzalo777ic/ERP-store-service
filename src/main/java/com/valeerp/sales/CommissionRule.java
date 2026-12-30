@@ -1,7 +1,9 @@
 package com.valeerp.sales;
 
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -15,8 +17,9 @@ import java.math.BigDecimal;
  * Regla simple de comisión por porcentaje. Maestro con soft-delete.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "commission_rules")
-public class CommissionRule extends SoftDeletable {
+public class CommissionRule extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

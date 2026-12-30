@@ -1,6 +1,8 @@
 package com.valeerp.treasury;
 
 import com.valeerp.store.service.model.CashMovement;
+import com.valeerp.store.service.model.CashMovementStatus;
+import com.valeerp.store.service.model.CashMovementType;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -23,7 +25,10 @@ public record CashMovementResponse(
         String sourceDocumentType,
         Long sourceDocumentId,
         Long compensatesMovementId,
-        Long saleId
+        Long saleId,
+        MoneyDto signedEffect,
+        boolean voidable,
+        boolean affectsCash
 ) {
 
     public static CashMovementResponse from(CashMovement movement) {
@@ -45,7 +50,13 @@ public record CashMovementResponse(
                 movement.getSourceDocumentType(),
                 movement.getSourceDocumentId(),
                 movement.getCompensatesMovementId(),
-                movement.getSale() == null ? null : movement.getSale().getId()
+                movement.getSale() == null ? null : movement.getSale().getId(),
+                MoneyDto.from(movement.signedEffectOnCash()),
+                movement.getStatus() == CashMovementStatus.PROCESSED
+                        && movement.getType() != CashMovementType.COMPENSATION
+                        && movement.getType() != CashMovementType.ADJUSTMENT
+                        && TreasuryPolicy.allowsManualVoid(movement.getSourceDocumentType()),
+                movement.affectsPhysicalCash()
         );
     }
 }

@@ -1,5 +1,7 @@
 package com.valeerp.sales;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -42,22 +44,30 @@ public class CatalogPromotionController {
         return PageResponse.from(promotionService.list(pageable).map(CatalogPromotionResponse::from));
     }
 
+    @GetMapping("/active")
+    public List<CatalogPromotionResponse> active() {
+        return promotionService.listActive().stream().map(CatalogPromotionResponse::from).toList();
+    }
+
     @GetMapping("/{id}")
     public CatalogPromotionResponse get(@PathVariable Long id) {
         return CatalogPromotionResponse.from(promotionService.require(id));
     }
 
+    @RequiresPermission(WritePermission.SALES_PROMOTION_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CatalogPromotionResponse create(@RequestBody CatalogPromotionCreateRequest request) {
         return CatalogPromotionResponse.from(promotionService.create(request));
     }
 
+    @RequiresPermission(WritePermission.SALES_PROMOTION_WRITE)
     @PutMapping("/{id}")
     public CatalogPromotionResponse update(@PathVariable Long id, @RequestBody CatalogPromotionUpdateRequest request) {
         return CatalogPromotionResponse.from(promotionService.update(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_PROMOTION_UNLINK)
     @PostMapping("/{id}/retire")
     public ResponseEntity<Void> retire(@PathVariable Long id) {
         promotionService.retire(id);

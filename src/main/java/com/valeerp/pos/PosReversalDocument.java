@@ -1,5 +1,8 @@
 package com.valeerp.pos;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import jakarta.persistence.Column;
@@ -18,8 +21,9 @@ import java.time.Instant;
  * Documento de reverso POS (anulación o devolución). Libro: no se borra ni se oculta.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "pos_reversal_documents")
-public class PosReversalDocument {
+public class PosReversalDocument extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

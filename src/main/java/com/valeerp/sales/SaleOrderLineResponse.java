@@ -1,5 +1,7 @@
 package com.valeerp.sales;
 
+import com.valeerp.kernel.Money;
+
 import java.math.BigDecimal;
 
 public record SaleOrderLineResponse(
@@ -19,10 +21,16 @@ public record SaleOrderLineResponse(
         Long promotionId,
         String promotionKind,
         String explicitDiscountKind,
-        BigDecimal explicitDiscountValue
+        BigDecimal explicitDiscountValue,
+        BigDecimal unitCost,
+        BigDecimal marginAmount,
+        BigDecimal marginPercent,
+        int deliveredQuantity,
+        int pendingQuantity
 ) {
 
-    public static SaleOrderLineResponse from(SaleOrderLine line) {
+    public static SaleOrderLineResponse from(SaleOrderLine line, String currency) {
+        Money margin = SaleOrderMetrics.lineMargin(line, currency);
         return new SaleOrderLineResponse(
                 line.getId(),
                 line.getProductId(),
@@ -40,7 +48,12 @@ public record SaleOrderLineResponse(
                 line.getPromotionId(),
                 line.getPromotionKind() == null ? null : line.getPromotionKind().name(),
                 line.getExplicitDiscountKind() == null ? null : line.getExplicitDiscountKind().name(),
-                line.getExplicitDiscountValue()
+                line.getExplicitDiscountValue(),
+                line.getUnitCost(),
+                margin == null ? null : margin.amount(),
+                SaleOrderMetrics.percentOf(margin, line.getBaseAmount()),
+                line.getDeliveredQuantity(),
+                line.getPendingQuantity()
         );
     }
 }

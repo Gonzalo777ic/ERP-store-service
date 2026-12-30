@@ -1,5 +1,7 @@
 package com.valeerp.partner;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -66,52 +68,65 @@ public class PartnerController {
         return PageResponse.from(partnerService.list(partnerType, pageable).map(PartnerResponse::from));
     }
 
+    @GetMapping("/names")
+    public List<PartnerNameResponse> names(@RequestParam List<Long> ids) {
+        return partnerService.names(ids);
+    }
+
     @GetMapping("/{id:\\d+}")
     public PartnerResponse get(@PathVariable Long id) {
         return PartnerResponse.from(partnerService.require(id));
     }
 
+    @RequiresPermission(WritePermission.SALES_CLIENT_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PartnerResponse create(@RequestBody PartnerCreateRequest request) {
         return PartnerResponse.from(partnerService.create(request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CLIENT_WRITE)
     @PutMapping("/{id:\\d+}")
     public PartnerResponse update(@PathVariable Long id, @RequestBody PartnerUpdateRequest request) {
         return PartnerResponse.from(partnerService.update(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CLIENT_UNLINK)
     @PostMapping("/{id:\\d+}/retire")
     public ResponseEntity<Void> retire(@PathVariable Long id) {
         partnerService.retire(id);
         return ResponseEntity.noContent().build();
     }
 
+    @RequiresPermission(WritePermission.SALES_CLIENT_WRITE)
     @PostMapping("/{id:\\d+}/addresses")
     @ResponseStatus(HttpStatus.CREATED)
     public PartnerAddressResponse addAddress(@PathVariable Long id, @RequestBody PartnerAddressRequest request) {
         return PartnerAddressResponse.from(partnerService.addAddress(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CLIENT_WRITE)
     @PostMapping("/{id:\\d+}/addresses/{addressId:\\d+}/retire")
     public ResponseEntity<Void> retireAddress(@PathVariable Long id, @PathVariable Long addressId) {
         partnerService.retireAddress(id, addressId);
         return ResponseEntity.noContent().build();
     }
 
+    @RequiresPermission(WritePermission.SALES_CLIENT_WRITE)
     @PostMapping("/{id:\\d+}/contacts")
     @ResponseStatus(HttpStatus.CREATED)
     public PartnerContactResponse addContact(@PathVariable Long id, @RequestBody PartnerContactRequest request) {
         return PartnerContactResponse.from(partnerService.addContact(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CLIENT_WRITE)
     @PostMapping("/{id:\\d+}/contacts/{contactId:\\d+}/retire")
     public ResponseEntity<Void> retireContact(@PathVariable Long id, @PathVariable Long contactId) {
         partnerService.retireContact(id, contactId);
         return ResponseEntity.noContent().build();
     }
 
+    @RequiresPermission(WritePermission.SALES_CLIENT_WRITE)
     @PostMapping("/{id:\\d+}/tags")
     @ResponseStatus(HttpStatus.CREATED)
     public TagView addTag(@PathVariable Long id, @RequestBody TagRequest request) {
@@ -119,17 +134,20 @@ public class PartnerController {
         return new TagView(tag.getId(), tag.getLabel());
     }
 
+    @RequiresPermission(WritePermission.SALES_CLIENT_WRITE)
     @PostMapping("/{id:\\d+}/tags/{tagId:\\d+}/retire")
     public ResponseEntity<Void> retireTag(@PathVariable Long id, @PathVariable Long tagId) {
         partnerService.retireTag(id, tagId);
         return ResponseEntity.noContent().build();
     }
 
+    @RequiresPermission(WritePermission.SALES_CLIENT_WRITE)
     @PutMapping("/{id:\\d+}/commercial")
     public PartnerResponse assignCommercial(@PathVariable Long id, @RequestBody PartnerCommercialRequest request) {
         return PartnerResponse.from(partnerService.assignCommercial(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CLIENT_WRITE)
     @PostMapping("/{id:\\d+}/bank-accounts")
     @ResponseStatus(HttpStatus.CREATED)
     public PartnerBankAccountResponse addBankAccount(
@@ -137,6 +155,7 @@ public class PartnerController {
         return PartnerBankAccountResponse.from(partnerService.addBankAccount(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CLIENT_WRITE)
     @PostMapping("/{id:\\d+}/bank-accounts/{bankAccountId:\\d+}/retire")
     public ResponseEntity<Void> retireBankAccount(@PathVariable Long id, @PathVariable Long bankAccountId) {
         partnerService.retireBankAccount(id, bankAccountId);

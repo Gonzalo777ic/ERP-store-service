@@ -16,6 +16,8 @@ import com.valeerp.sales.SalesPolicy;
 import com.valeerp.sales.StockClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import com.valeerp.sales.SaleLedgerEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -36,13 +38,16 @@ public class SaleReturnService {
     private final SalesDocumentService salesDocumentService;
     private final StockClient stockClient;
     private final String currency;
+    private final ApplicationEventPublisher events;
 
     public SaleReturnService(SaleReturnRepository returnRepository,
                              SaleRepository saleRepository,
                              SaleDetailRepository saleDetailRepository,
                              SalesDocumentService salesDocumentService,
                              StockClient stockClient,
-                             @Value("${valeerp.currency:PEN}") String currency) {
+                             @Value("${valeerp.currency:PEN}") String currency,
+                             ApplicationEventPublisher events) {
+        this.events = events;
         this.returnRepository = returnRepository;
         this.saleRepository = saleRepository;
         this.saleDetailRepository = saleDetailRepository;
@@ -83,6 +88,7 @@ public class SaleReturnService {
         }
         stockClient.restock(
                 saleReturn.getId(),
+                saleReturn.getSale().getId(),
                 "Devolución " + saleReturn.getId(),
                 saleReturn.getDetails().stream()
                         .map(detail -> new StockClient.StockLine(
@@ -100,6 +106,11 @@ public class SaleReturnService {
                 "Devolución: " + saleReturn.getReason()
         );
         saleReturn.confirm(creditNote);
+        Sale sale = saleReturn.getSale();
+        Money refund = saleReturn.refundMoney();
+        events.publishEvent(SaleLedgerEvent.posted(SaleLedgerEvent.Source.RETURN, saleReturn.getId(), null,
+                saleReturn.getReturnDate() == null ? null : saleReturn.getReturnDate().toLocalDate(), refund,
+                SaleLedgerEvent.proportionalTax(refund, sale.getTotalAmount(), sale.getTaxAmount())));
         return returnRepository.save(saleReturn);
     }
 
@@ -107,6 +118,7 @@ public class SaleReturnService {
     public SaleReturn reverseConfirmed(Long returnId) {
         SaleReturn saleReturn = require(returnId);
         saleReturn.reverse();
+        events.publishEvent(SaleLedgerEvent.reversal(SaleLedgerEvent.Source.RETURN, saleReturn.getId(), null));
         return returnRepository.save(saleReturn);
     }
 

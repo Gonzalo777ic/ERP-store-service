@@ -1,20 +1,18 @@
 package com.valeerp.store.service.model;
 
+import lombok.Getter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyContext;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
+import org.hibernate.annotations.Filter;
 import jakarta.persistence.*;
-import lombok.*;
 
-import java.util.ArrayList;
-import java.util.List;
 
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "legal_entities")
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class LegalEntity extends SoftDeletable {
+@Getter
+public class LegalEntity extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -23,7 +21,7 @@ public class LegalEntity extends SoftDeletable {
     @Column(name = "legal_name", nullable = false)
     private String legalName;
 
-    @Column(name = "tax_id", nullable = false, unique = true)
+    @Column(name = "tax_id", nullable = false)
     private String taxId;
 
     @Column(name = "address")
@@ -42,10 +40,27 @@ public class LegalEntity extends SoftDeletable {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parent_id")
     @JsonIgnore
-    @ToString.Exclude
     private LegalEntity parent;
 
     public String getFullDescription() {
         return legalName + " - " + taxId;
+    }
+
+    protected LegalEntity() {
+    }
+
+    public static LegalEntity register(StoreMasterData.LegalEntityRequest request) {
+        LegalEntity entity = new LegalEntity();
+        entity.revise(request);
+        return entity;
+    }
+
+    public void revise(StoreMasterData.LegalEntityRequest request) {
+        legalName = request.legalName();
+        taxId = request.taxId();
+        address = request.address();
+        email = request.email();
+        phone = request.phone();
+        type = request.type();
     }
 }

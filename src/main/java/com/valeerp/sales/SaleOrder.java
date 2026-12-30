@@ -1,5 +1,9 @@
 package com.valeerp.sales;
 
+import com.valeerp.kernel.OptimisticVersion;
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import jakarta.persistence.CascadeType;
@@ -15,6 +19,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -26,15 +31,29 @@ import java.util.List;
  * Cotización / pedido de venta. Totales en Money dentro del agregado; confirm() emite documento comercial.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "sale_orders")
-public class SaleOrder {
+public class SaleOrder extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    @Column(name = OptimisticVersion.COLUMN, nullable = false, columnDefinition = OptimisticVersion.DEFINITION)
+    private long version;
+
     @Column(name = "partner_id", nullable = false)
     private Long partnerId;
+
+    @Column(name = "sale_id")
+    private Long saleId;
+
+    @Column(name = "branch_id")
+    private Long branchId;
+
+    @Column(name = "warehouse_id")
+    private Long warehouseId;
 
     @Column(name = "opportunity_id")
     private Long opportunityId;
@@ -101,6 +120,9 @@ public class SaleOrder {
 
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
+
+    @Column(name = "expired_at")
+    private Instant expiredAt;
 
     @OneToMany(mappedBy = "saleOrder", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")
@@ -225,6 +247,20 @@ public class SaleOrder {
         this.commissionRuleId = commissionRuleId;
     }
 
+    /** Sucursal y almacén de inventario desde los que sale la mercadería. */
+    public void assignFulfillment(Long branchId, Long warehouseId) {
+        assertDraft();
+        if ((branchId == null) != (warehouseId == null)) {
+            throw new DomainException("Indica la sucursal y el almacén de despacho juntos");
+        }
+        this.branchId = branchId;
+        this.warehouseId = warehouseId;
+    }
+
+    public Long getBranchId() { return branchId; }
+
+    public Long getWarehouseId() { return warehouseId; }
+
     public void removeLine(Long lineId) {
         assertDraft();
         SaleOrderLine line = requireLine(lineId);
@@ -282,6 +318,36 @@ public class SaleOrder {
                 when
         );
         return commercialDocument;
+    }
+
+    public void linkSale(Long saleId) {
+        if (!status.isConfirmed() || this.saleId != null || saleId == null) {
+            throw new DomainException("Solo un pedido confirmado sin venta puede vincularse a una venta");
+        }
+        this.saleId = saleId;
+    }
+
+    public Long getSaleId() {
+        return saleId;
+    }
+
+    public boolean expireIfDue(Instant now) {
+        if (!status.isDraft() || expiredAt != null || !now.isAfter(validUntil)) {
+            return false;
+        }
+        this.expiredAt = now;
+        return true;
+    }
+
+    public boolean isExpired() {
+        return status.isDraft() && expiredAt != null;
+    }
+
+    public void deliver(Long lineId, int quantity) {
+        if (!status.isConfirmed()) {
+            throw new DomainException("Solo un pedido confirmado admite entregas");
+        }
+        requireLine(lineId).registerDelivery(quantity);
     }
 
     public void cancel(Instant when) {
@@ -411,6 +477,10 @@ public class SaleOrder {
         return cancelledAt;
     }
 
+    public Instant getExpiredAt() {
+        return expiredAt;
+    }
+
     public List<SaleOrderLine> getLines() {
         return Collections.unmodifiableList(lines);
     }
@@ -419,7 +489,7 @@ public class SaleOrder {
         return commercialDocument;
     }
 
-    private SaleOrderLine requireLine(Long lineId) {
+    public SaleOrderLine requireLine(Long lineId) {
         if (lineId == null) {
             throw new DomainException("La línea es obligatoria");
         }
@@ -430,64 +500,23 @@ public class SaleOrder {
     }
 
     private void recalculateTotals() {
-        Money subtotal = Money.zero(currency);
-        Money lineDiscounts = Money.zero(currency);
-        if (lines.isEmpty()) {
-            this.subtotalAmount = subtotal.amount();
-            this.discountAmount = BigDecimal.ZERO.setScale(Money.SCALE, Money.ROUNDING);
-            this.globalDiscountAmount = BigDecimal.ZERO.setScale(Money.SCALE, Money.ROUNDING);
-            this.taxAmount = BigDecimal.ZERO.setScale(Money.SCALE, Money.ROUNDING);
-            this.baseAmount = BigDecimal.ZERO.setScale(Money.SCALE, Money.ROUNDING);
-            this.totalAmount = BigDecimal.ZERO.setScale(Money.SCALE, Money.ROUNDING);
-            return;
-        }
-        java.util.List<Money> weights = new java.util.ArrayList<>(lines.size());
-        for (SaleOrderLine line : lines) {
-            line.recalculatePreGlobal();
-            subtotal = subtotal.plus(line.grossMoney());
-            lineDiscounts = lineDiscounts.plus(line.promotionAndLineDiscountMoney());
-            weights.add(line.preGlobalNetMoney());
-        }
-        Money preGlobalNet = Money.zero(currency);
-        for (Money weight : weights) {
-            preGlobalNet = preGlobalNet.plus(weight);
-        }
-        Discount global = globalDiscountKind == null
-                ? Discount.none()
-                : Discount.of(globalDiscountKind, globalDiscountValue);
-        Money globalAmount = global.applyTo(preGlobalNet).cappedAt(preGlobalNet);
-        java.util.List<Money> shares = MoneyAllocator.allocate(globalAmount, weights);
+        SaleOrderTotals totals = SaleOrderTotals.compute(currency, lines, globalDiscountSpec());
+        this.subtotalAmount = totals.subtotal().amount();
+        this.discountAmount = totals.discount().amount();
+        this.globalDiscountAmount = totals.globalDiscount().amount();
+        this.taxAmount = totals.tax().amount();
+        this.baseAmount = totals.base().amount();
+        this.totalAmount = totals.total().amount();
+    }
 
-        Money tax = Money.zero(currency);
-        Money base = Money.zero(currency);
-        Money total = Money.zero(currency);
-        Money appliedGlobal = Money.zero(currency);
-        for (int i = 0; i < lines.size(); i++) {
-            SaleOrderLine line = lines.get(i);
-            line.applyGlobalShareAndTax(shares.get(i));
-            tax = tax.plus(line.taxMoney());
-            base = base.plus(Money.of(line.getBaseAmount(), currency));
-            total = total.plus(line.totalMoney());
-            appliedGlobal = appliedGlobal.plus(Money.of(line.getGlobalDiscountShare(), currency));
-        }
-
-        Money expectedNet = subtotal.minus(lineDiscounts).minus(appliedGlobal);
-        if (expectedNet.compareTo(base) != 0) {
-            throw new DomainException("Invariante de totales: base != bruto - descuentos");
-        }
-        if (base.plus(tax).compareTo(total) != 0) {
-            throw new DomainException("Invariante de totales: total != base + impuesto");
-        }
-
-        this.subtotalAmount = subtotal.amount();
-        this.discountAmount = lineDiscounts.plus(appliedGlobal).amount();
-        this.globalDiscountAmount = appliedGlobal.amount();
-        this.taxAmount = tax.amount();
-        this.baseAmount = base.amount();
-        this.totalAmount = total.amount();
+    public Discount globalDiscountSpec() {
+        return globalDiscountKind == null ? Discount.none() : Discount.of(globalDiscountKind, globalDiscountValue);
     }
 
     private void assertDraft() {
+        if (isExpired()) {
+            throw new DomainException("La cotización está vencida; duplícala para generar una nueva");
+        }
         if (!status.isDraft()) {
             throw new DomainException("Solo una cotización en borrador admite cambios (" + status.name() + ")");
         }
@@ -511,5 +540,9 @@ public class SaleOrder {
     @Override
     public int hashCode() {
         return getClass().hashCode();
+    }
+
+    public long getVersion() {
+        return version;
     }
 }

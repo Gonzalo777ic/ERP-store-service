@@ -10,7 +10,8 @@ public record ChartAccountResponse(
         String accountClass,
         boolean allowsPosting,
         Long parentId,
-        Instant createdAt
+        Instant createdAt,
+        String createdBy, java.time.Instant updatedAt, String updatedBy
 ) {
 
     public static ChartAccountResponse from(ChartAccount account) {
@@ -22,7 +23,8 @@ public record ChartAccountResponse(
                 account.getAccountClass().name(),
                 account.isAllowsPosting(),
                 account.getParentId(),
-                account.getCreatedAt()
+                account.getCreatedAt(),
+                account.getCreatedBy(), account.getUpdatedAt(), account.getUpdatedBy()
         );
     }
 }

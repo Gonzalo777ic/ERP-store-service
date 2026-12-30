@@ -1,5 +1,8 @@
 package com.valeerp.treasury;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
@@ -20,8 +23,9 @@ import java.time.Instant;
  * Libro de sesión: no delete ni soft-hide.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "cash_sessions")
-public class CashSession {
+public class CashSession extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

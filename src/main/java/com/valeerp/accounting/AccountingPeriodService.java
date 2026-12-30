@@ -13,10 +13,14 @@ import java.util.List;
 public class AccountingPeriodService {
 
     private final AccountingPeriodRepository periodRepository;
+    private final JournalEntryRepository entryRepository;
     private final TimeProvider timeProvider;
 
-    public AccountingPeriodService(AccountingPeriodRepository periodRepository, TimeProvider timeProvider) {
+    public AccountingPeriodService(AccountingPeriodRepository periodRepository,
+                                   JournalEntryRepository entryRepository,
+                                   TimeProvider timeProvider) {
         this.periodRepository = periodRepository;
+        this.entryRepository = entryRepository;
         this.timeProvider = timeProvider;
     }
 
@@ -48,6 +52,11 @@ public class AccountingPeriodService {
                 request.startDate(),
                 request.endDate()
         );
+        for (AccountingPeriod existing : periodRepository
+                .findByCompanyIdAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+                        period.getCompanyId(), period.getEndDate(), period.getStartDate())) {
+            throw new DomainException("El rango se cruza con el periodo " + existing.getCode());
+        }
         return periodRepository.save(period);
     }
 
@@ -57,6 +66,11 @@ public class AccountingPeriodService {
     @Transactional
     public AccountingPeriod close(Long id) {
         AccountingPeriod period = require(id);
+        long drafts = entryRepository.countByCompanyIdAndStatusAndEntryDateBetween(
+                period.getCompanyId(), JournalEntryStatus.DRAFT, period.getStartDate(), period.getEndDate());
+        if (drafts > 0) {
+            throw new DomainException("Hay " + drafts + " asiento(s) en borrador dentro del periodo");
+        }
         period.close(Actors.currentActor(), timeProvider.now());
         return periodRepository.save(period);
     }

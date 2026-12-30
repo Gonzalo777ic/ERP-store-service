@@ -11,6 +11,8 @@ public interface ChartAccountRepository extends JpaRepository<ChartAccount, Long
 
     Page<ChartAccount> findByCompanyId(Long companyId, Pageable pageable);
 
+    List<ChartAccount> findByCompanyIdOrderByCodeAsc(Long companyId);
+
     Page<ChartAccount> findByCompanyIdAndParentIsNull(Long companyId, Pageable pageable);
 
     List<ChartAccount> findByCompanyIdAndParent_Id(Long companyId, Long parentId);

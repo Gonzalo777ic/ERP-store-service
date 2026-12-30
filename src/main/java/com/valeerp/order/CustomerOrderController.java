@@ -1,5 +1,6 @@
 package com.valeerp.order;
 
+import com.valeerp.kernel.access.SelfServiceEndpoint;
 import com.valeerp.store.service.model.TaxRate;
 import com.valeerp.store.service.repository.TaxRateRepository;
 import com.valeerp.customer.CustomerService;
@@ -44,6 +45,7 @@ public class CustomerOrderController {
                 .toList();
     }
 
+    @SelfServiceEndpoint
     @PostMapping
     public OrderView place(@AuthenticationPrincipal Jwt jwt, @RequestBody PlaceOrder request) {
         Long taxRateId = taxRateRepository.findByName(defaultTaxName).stream().findFirst()

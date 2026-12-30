@@ -1,33 +1,28 @@
 package com.valeerp.store.service.model;
 
+import lombok.Getter;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 
 @Entity
-@Table(name = "store_schedules", uniqueConstraints = {
-        @UniqueConstraint(columnNames = "day_of_week")
-})
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class StoreSchedule extends SoftDeletable {
+@Filter(name = CompanyContext.FILTER)
+@Table(name = "store_schedules")
+@Getter
+public class StoreSchedule extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "day_of_week", nullable = false, unique = true)
+    @Column(name = "day_of_week", nullable = false)
     private DayOfWeek dayOfWeek;
 
     @JsonFormat(pattern = "HH:mm")
@@ -50,5 +45,22 @@ public class StoreSchedule extends SoftDeletable {
                 throw new IllegalArgumentException("La hora de cierre no puede ser anterior a la hora de apertura.");
             }
         }
+    }
+
+    protected StoreSchedule() {
+    }
+
+    public static StoreSchedule open(DayOfWeek day, LocalTime opening, LocalTime closing, boolean open) {
+        StoreSchedule schedule = new StoreSchedule();
+        schedule.dayOfWeek = day;
+        schedule.reschedule(open, opening, closing);
+        return schedule;
+    }
+
+    public void reschedule(boolean open, LocalTime opening, LocalTime closing) {
+        isOpen = open;
+        openingTime = opening;
+        closingTime = closing;
+        validateHours();
     }
 }

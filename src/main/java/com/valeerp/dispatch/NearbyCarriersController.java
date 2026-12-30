@@ -1,5 +1,7 @@
 package com.valeerp.dispatch;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -29,6 +31,7 @@ public class NearbyCarriersController {
         return nearest.nearest(orderId, orderKind, latitude, longitude);
     }
 
+    @RequiresPermission(WritePermission.SALES_DISPATCH_WRITE)
     @PutMapping("/orders/{orderId:\\d+}/departure")
     public DispatchViews.DepartureView remember(@PathVariable Long orderId, @RequestBody DepartureRequest request) {
         return nearest.remember(orderId, request.orderKind(), request.latitude(), request.longitude(), request.label());

@@ -21,13 +21,19 @@ public class PartnerService {
     private final PaymentTermRepository paymentTermRepository;
     private final TimeProvider timeProvider;
     private final PartnerDocumentPolicy documentPolicy;
+    private final org.springframework.context.ApplicationEventPublisher events;
+    private final PartnerHistoryRecorder history;
 
     public PartnerService(PartnerRepository partnerRepository,
                           PartnerCategoryRepository categoryRepository,
                           LocalPriceListRefRepository priceListRefRepository,
                           PaymentTermRepository paymentTermRepository,
                           TimeProvider timeProvider,
-                          PartnerDocumentPolicy documentPolicy) {
+                          PartnerDocumentPolicy documentPolicy,
+                          org.springframework.context.ApplicationEventPublisher events,
+                          PartnerHistoryRecorder history) {
+        this.history = history;
+        this.events = events;
         this.partnerRepository = partnerRepository;
         this.categoryRepository = categoryRepository;
         this.priceListRefRepository = priceListRefRepository;
@@ -41,6 +47,15 @@ public class PartnerService {
             return partnerRepository.findAll(pageable);
         }
         return partnerRepository.findByPartnerType(type, pageable);
+    }
+
+    public List<PartnerNameResponse> names(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return partnerRepository.findNamesIncludingRetired(ids).stream()
+                .map(row -> new PartnerNameResponse(row.getId(), row.getName()))
+                .toList();
     }
 
     public Partner require(Long id) {
@@ -67,12 +82,12 @@ public class PartnerService {
         applyAddresses(partner, request.addresses());
         applyContacts(partner, request.contacts());
         applyTags(partner, request.tags());
-        return partnerRepository.save(partner);
+        return persist(partner);
     }
 
     @Transactional
     public Partner update(Long id, PartnerUpdateRequest request) {
-        Partner partner = require(id);
+        Partner partner = editable(id);
         PartnerType type = Partner.requireType(request.partnerType());
         IdentityDocument document = documentPolicy.require(request.documentType(), request.documentNumber());
         ensureDocumentAvailable(document.type(), document.number(), id);
@@ -81,19 +96,22 @@ public class PartnerService {
         partner.rename(request.name(), request.tradeName());
         partner.changeDocument(document.type(), document.number());
         partner.changeContactChannels(request.email(), request.phone());
-        return partnerRepository.save(partner);
+        if (request.primaryAddressLine() != null) {
+            partner.changePrimaryAddressLine(request.primaryAddressLine(), Actors.currentActor(), timeProvider.now());
+        }
+        return persist(partner);
     }
 
     @Transactional
     public void retire(Long id) {
-        Partner partner = require(id);
+        Partner partner = editable(id);
         partner.archive(Actors.currentActor(), timeProvider.now());
-        partnerRepository.save(partner);
+        persist(partner);
     }
 
     @Transactional
     public PartnerAddress addAddress(Long partnerId, PartnerAddressRequest request) {
-        Partner partner = require(partnerId);
+        Partner partner = editable(partnerId);
         PartnerAddress address = partner.addAddress(
                 AddressKind.require(request.kind()),
                 request.line(),
@@ -103,55 +121,55 @@ public class PartnerService {
                 request.country(),
                 Boolean.TRUE.equals(request.primary())
         );
-        partnerRepository.save(partner);
+        persist(partner);
         return address;
     }
 
     @Transactional
     public void retireAddress(Long partnerId, Long addressId) {
-        Partner partner = require(partnerId);
+        Partner partner = editable(partnerId);
         partner.retireAddress(addressId, Actors.currentActor(), timeProvider.now());
-        partnerRepository.save(partner);
+        persist(partner);
     }
 
     @Transactional
     public PartnerContact addContact(Long partnerId, PartnerContactRequest request) {
-        Partner partner = require(partnerId);
+        Partner partner = editable(partnerId);
         PartnerContact contact = partner.addContact(
                 request.fullName(),
                 request.email(),
                 request.phone(),
                 request.roleLabel()
         );
-        partnerRepository.save(partner);
+        persist(partner);
         return contact;
     }
 
     @Transactional
     public void retireContact(Long partnerId, Long contactId) {
-        Partner partner = require(partnerId);
+        Partner partner = editable(partnerId);
         partner.retireContact(contactId, Actors.currentActor(), timeProvider.now());
-        partnerRepository.save(partner);
+        persist(partner);
     }
 
     @Transactional
     public PartnerTag addTag(Long partnerId, String label) {
-        Partner partner = require(partnerId);
+        Partner partner = editable(partnerId);
         PartnerTag tag = partner.addTag(label);
-        partnerRepository.save(partner);
+        persist(partner);
         return tag;
     }
 
     @Transactional
     public void retireTag(Long partnerId, Long tagId) {
-        Partner partner = require(partnerId);
+        Partner partner = editable(partnerId);
         partner.retireTag(tagId, Actors.currentActor(), timeProvider.now());
-        partnerRepository.save(partner);
+        persist(partner);
     }
 
     @Transactional
     public Partner assignCommercial(Long partnerId, PartnerCommercialRequest request) {
-        Partner partner = require(partnerId);
+        Partner partner = editable(partnerId);
         if (request.categoryId() != null) {
             PartnerCategory category = categoryRepository.findById(request.categoryId())
                     .orElseThrow(() -> new DomainException(
@@ -178,12 +196,12 @@ public class PartnerService {
                     : request.creditLimitCurrency().trim().toUpperCase();
             partner.assignCreditLimit(Money.of(request.creditLimitAmount(), currency));
         }
-        return partnerRepository.save(partner);
+        return persist(partner);
     }
 
     @Transactional
     public PartnerBankAccount addBankAccount(Long partnerId, PartnerBankAccountRequest request) {
-        Partner partner = require(partnerId);
+        Partner partner = editable(partnerId);
         String currency = request.currencyCode() == null || request.currencyCode().isBlank()
                 ? PartnerCommercePolicy.DEFAULT_CURRENCY
                 : request.currencyCode();
@@ -197,15 +215,25 @@ public class PartnerService {
                 BankAccountPurpose.require(request.purpose()),
                 Boolean.TRUE.equals(request.primary())
         );
-        partnerRepository.save(partner);
+        persist(partner);
         return account;
     }
 
     @Transactional
     public void retireBankAccount(Long partnerId, Long bankAccountId) {
-        Partner partner = require(partnerId);
+        Partner partner = editable(partnerId);
         partner.retireBankAccount(bankAccountId, Actors.currentActor(), timeProvider.now());
-        partnerRepository.save(partner);
+        persist(partner);
+    }
+
+    private Partner editable(Long id) {
+        return history.track(require(id));
+    }
+
+    private Partner persist(Partner partner) {
+        Partner saved = partnerRepository.saveAndFlush(partner);
+        events.publishEvent(PartnerChanged.of(saved));
+        return saved;
     }
 
     private void applyAddresses(Partner partner, List<PartnerAddressRequest> addresses) {

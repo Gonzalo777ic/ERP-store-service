@@ -1,0 +1,34 @@
+---
+description: Modelo táctico DDD, agregados e invariantes de ValeERP
+globs: "**/*.java"
+alwaysApply: false
+---
+
+# Modelo táctico
+
+La regla de negocio vive en el agregado. JPA es el adaptador y no sale del paquete de persistencia.
+
+- Un agregado expone métodos (`confirm`, `receive`, `cancel`, `applyPayment`). Sin setters públicos para cantidad, total, precio o estado.
+- Prohibido Lombok `@Data` en entidades y agregados. Igualdad por id de dominio.
+- `Money` es un value object con escala 2 y moneda. Prohibido `Double` para precio, costo, impuesto, cuota o total.
+- El estado es un enum. La transición válida está dentro del agregado. Prohibido `String status` y `setStatus` desde el controlador.
+- El caso de uso depende de puertos. No importa clases internas del controlador.
+
+Invariantes que el código debe cerrar:
+
+- El total de la venta se calcula con cantidad, precio de catálogo o proyección, tasa e promoción. El subtotal del cliente se ignora.
+- El detalle de venta solo se agrega por la raíz `Sale`. No hay alta ni baja de líneas por un repositorio de detalle.
+- La cantidad de un lote solo cambia al registrar un `InventoryMovement`. Prohibido un `PUT` que escriba `quantity`. Si hay varios lotes, el movimiento nombra el lote; prohibido `findFirst()`.
+- Completar una orden de compra no es cambiar un enum: la recepción crea el hecho que inventario convierte en entrada.
+- Confirmar una venta reserva o descuenta stock. Confirmar una devolución repone stock y ajusta cobranza. Anular una venta revierte asiento y stock con documentos compensatorios.
+- `AccountsReceivable.getPaidAmount` excluye cobros en estado `CANCELLED`, nunca un texto suelto.
+
+```java
+// Mal: el controlador muta el estado y la cantidad
+item.setQuantity(item.getQuantity() + delta);
+order.setStatus(OrderStatus.COMPLETO);
+
+// Bien
+inventory.register(Movement.inbound(lotId, qty, goodsReceived));
+purchaseOrder.receive(receipt);
+```

@@ -1,5 +1,9 @@
 package com.valeerp.store.service.model;
 
+import com.valeerp.kernel.OptimisticVersion;
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
@@ -17,6 +21,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -29,12 +34,22 @@ import java.util.Objects;
  * Cuenta por cobrar (#74). Libro: sin delete; {@link #paidAmount()} excluye cobros CANCELLED.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "accounts_receivable")
-public class AccountsReceivable {
+public class AccountsReceivable extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Version
+    @Column(name = OptimisticVersion.COLUMN, nullable = false, columnDefinition = OptimisticVersion.DEFINITION)
+    private long version;
+
+    /** Ensucia la raíz en cada imputación para que la versión optimista avance. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "payment_revision")
+    private Long paymentRevision;
 
     @OneToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "sale_id", nullable = false, unique = true)
@@ -148,8 +163,19 @@ public class AccountsReceivable {
         refreshStatus();
     }
 
-    public void applyCredit(double amount) {
-        applyCredit(Money.of(BigDecimal.valueOf(amount), currencyCode));
+    public void requireCollectable(Long expectedClientId, Money amount) {
+        if (!Objects.equals(sale.getClientId(), expectedClientId)) {
+            throw new DomainException("La CxC pertenece a otro cliente");
+        }
+        if (status != AccountsReceivableStatus.ACTIVE || sale.getStatus() == SaleStatus.CANCELADA) {
+            throw new DomainException("La CxC no está activa");
+        }
+        if (!currencyCode.equals(amount.currency())) {
+            throw new DomainException("La moneda no coincide con la CxC");
+        }
+        if (amount.greaterThan(balance())) {
+            throw new DomainException("El importe excede el saldo de la CxC");
+        }
     }
 
     public void applyPayment(Collection collection, Installment specificInstallment) {
@@ -163,6 +189,7 @@ public class AccountsReceivable {
             throw new DomainException("Un cobro cancelado no se imputa a la CxC");
         }
         collection.attachTo(this);
+        paymentRevision = paymentRevision == null ? 1L : paymentRevision + 1;
         if (!collections.contains(collection)) {
             collections.add(collection);
         }
@@ -179,6 +206,32 @@ public class AccountsReceivable {
                     break;
                 }
                 remaining = installment.applyPayment(remaining);
+            }
+        }
+        refreshStatus();
+    }
+
+    /** Anula un cobro y devuelve su importe a las cuotas, empezando por la última. */
+    public void cancelPayment(Collection collection) {
+        if (status == AccountsReceivableStatus.CANCELLED) {
+            throw new DomainException("La cuenta por cobrar está cancelada");
+        }
+        if (collection.getStatus() == CollectionStatus.CANCELLED) {
+            throw new DomainException("El cobro ya fue anulado");
+        }
+        boolean applied = collection.getStatus() == CollectionStatus.CONFIRMED;
+        collection.cancel();
+        paymentRevision = paymentRevision == null ? 1L : paymentRevision + 1;
+        if (applied) {
+            Money remaining = collection.money();
+            List<Installment> ordered = installments.stream()
+                    .sorted(Comparator.comparing(Installment::getDueDate).reversed())
+                    .toList();
+            for (Installment installment : ordered) {
+                if (!remaining.isPositive()) {
+                    break;
+                }
+                remaining = installment.reversePayment(remaining);
             }
         }
         refreshStatus();
@@ -250,5 +303,9 @@ public class AccountsReceivable {
     @Override
     public int hashCode() {
         return Objects.hashCode(id);
+    }
+
+    public long getVersion() {
+        return version;
     }
 }

@@ -1,5 +1,7 @@
 package com.valeerp.sales.client;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.sales.client.SalesClientDtos.Response;
 import com.valeerp.sales.client.SalesClientDtos.WriteRequest;
 import org.springframework.http.HttpStatus;
@@ -50,17 +52,20 @@ public class SalesClientController {
         return clientService.get(id);
     }
 
+    @RequiresPermission(WritePermission.SALES_CLIENT_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Response create(@RequestBody WriteRequest request) {
         return clientService.create(request);
     }
 
+    @RequiresPermission(WritePermission.SALES_CLIENT_WRITE)
     @PutMapping("/{id}")
     public Response update(@PathVariable Long id, @RequestBody WriteRequest request) {
         return clientService.update(id, request);
     }
 
+    @RequiresPermission(WritePermission.SALES_CLIENT_UNLINK)
     @PostMapping("/{id}/retire")
     public ResponseEntity<Void> retire(@PathVariable Long id) {
         clientService.retire(id);

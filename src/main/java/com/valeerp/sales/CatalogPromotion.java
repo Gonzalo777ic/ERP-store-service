@@ -1,9 +1,11 @@
 package com.valeerp.sales;
 
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -20,8 +22,9 @@ import java.time.Instant;
  * Maestro de promoción (% / monto / 2x1). Soft-delete; la aplicación de descuento ocurre en SaleOrder.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "catalog_promotions")
-public class CatalogPromotion extends SoftDeletable {
+public class CatalogPromotion extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -51,9 +54,6 @@ public class CatalogPromotion extends SoftDeletable {
     @Column(name = "ends_at", nullable = false)
     private Instant endsAt;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
-
     protected CatalogPromotion() {
     }
 
@@ -64,7 +64,6 @@ public class CatalogPromotion extends SoftDeletable {
         promotion.applyIdentity(code, name);
         promotion.applyRule(kind, discountValue, currency);
         promotion.applyWindow(startsAt, endsAt);
-        promotion.createdAt = createdAt;
         return promotion;
     }
 
@@ -125,10 +124,6 @@ public class CatalogPromotion extends SoftDeletable {
 
     public Instant getEndsAt() {
         return endsAt;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 
     private void applyIdentity(String code, String name) {

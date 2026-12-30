@@ -4,16 +4,18 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 
+import java.math.BigDecimal;
+
 
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 public class SaleDetailPayload {
     private Long productId;
-    private Double unitPrice;
+    private BigDecimal unitPrice;
     private Integer quantity;
 
-    private Double subtotal;
+    private BigDecimal subtotal;
     private Long taxRateId;
     private Long promotionId;
 }

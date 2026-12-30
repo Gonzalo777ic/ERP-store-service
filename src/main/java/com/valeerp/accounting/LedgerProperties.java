@@ -1,5 +1,6 @@
 package com.valeerp.accounting;
 
+import com.valeerp.kernel.DomainException;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -16,6 +17,24 @@ public record LedgerProperties(
         String revenueCode,
         String revenueName,
         String expenseCode,
-        String expenseName
+        String expenseName,
+        Long defaultCompanyId,
+        String inventoryCode,
+        String inventoryName,
+        String purchaseTaxCode,
+        String purchaseTaxName,
+        String cogsCode,
+        String cogsName,
+        String cashCode,
+        String cashName,
+        String bankCode,
+        String bankName
 ) {
+
+    public Long requireDefaultCompanyId() {
+        if (defaultCompanyId == null) {
+            throw new DomainException("Configure valeerp.ledger.default-company-id");
+        }
+        return defaultCompanyId;
+    }
 }

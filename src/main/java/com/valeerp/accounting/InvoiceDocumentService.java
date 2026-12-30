@@ -1,12 +1,15 @@
 package com.valeerp.accounting;
 
+import com.valeerp.accounting.posting.PostingConfigService;
+import com.valeerp.accounting.posting.PostingRole;
+
 import com.valeerp.store.service.model.TaxRate;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.DomainExceptionHandler;
 import com.valeerp.kernel.Money;
 import com.valeerp.payable.AccountsPayable;
 import com.valeerp.payable.AccountsPayableRepository;
-import com.valeerp.sales.TaxRateService;
+import com.valeerp.store.service.repository.TaxRateRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -15,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Facturas locales que proponen asiento vía {@link JournalProposalPort} (sin Feign).
@@ -26,23 +30,23 @@ public class InvoiceDocumentService {
     private final JournalProposalPort journalProposalPort;
     private final JournalService journalService;
     private final JournalEntryService journalEntryService;
-    private final TaxRateService taxRateService;
-    private final LedgerProperties ledgerProperties;
+    private final TaxRateRepository taxRates;
+    private final PostingConfigService postingConfig;
     private final AccountsPayableRepository accountsPayableRepository;
 
     public InvoiceDocumentService(InvoiceDocumentRepository invoiceDocumentRepository,
                                   JournalProposalPort journalProposalPort,
                                   JournalService journalService,
                                   JournalEntryService journalEntryService,
-                                  TaxRateService taxRateService,
-                                  LedgerProperties ledgerProperties,
+                                  TaxRateRepository taxRates,
+                                  PostingConfigService postingConfig,
                                   AccountsPayableRepository accountsPayableRepository) {
         this.invoiceDocumentRepository = invoiceDocumentRepository;
         this.journalProposalPort = journalProposalPort;
         this.journalService = journalService;
         this.journalEntryService = journalEntryService;
-        this.taxRateService = taxRateService;
-        this.ledgerProperties = ledgerProperties;
+        this.taxRates = taxRates;
+        this.postingConfig = postingConfig;
         this.accountsPayableRepository = accountsPayableRepository;
     }
 
@@ -65,7 +69,8 @@ public class InvoiceDocumentService {
     public InvoiceDocument createDraft(InvoiceDocumentCreateRequest request) {
         InvoiceSide side = InvoiceSide.require(request.side());
         String currency = resolveCurrency(request.currencyCode());
-        TaxRate taxRate = request.taxRateId() == null ? null : taxRateService.require(request.taxRateId());
+        TaxRate taxRate = request.taxRateId() == null ? null : taxRates.findById(request.taxRateId())
+                .orElseThrow(() -> new DomainException(DomainExceptionHandler.NOT_FOUND_CODE, "Tasa de impuesto no encontrada"));
         Money untaxed = Money.of(requireAmount(request.untaxedAmount(), "base imponible"), currency);
         Money tax = Money.of(requireAmount(request.taxAmount(), "impuesto"), currency);
         Money total = request.totalAmount() == null
@@ -136,25 +141,26 @@ public class InvoiceDocumentService {
 
     private JournalEntryDraftRequest buildProposal(InvoiceDocument invoice, Long journalId) {
         String currency = invoice.getCurrencyCode();
+        Map<PostingRole, LedgerAccount> accounts = postingConfig.accounts(invoice.getCompanyId());
         List<JournalEntryLineDraft> lines = new ArrayList<>();
         if (invoice.getSide() == InvoiceSide.CUSTOMER) {
-            lines.add(line(ledgerProperties.receivableCode(), ledgerProperties.receivableName(),
-                    AccountClass.ASSET, invoice.total().amount(), BigDecimal.ZERO, currency, "CxC"));
+            lines.add(JournalEntryLineDraft.debit(accounts.get(PostingRole.RECEIVABLE),
+                    invoice.total().amount(), "CxC", null));
             if (invoice.tax().isPositive()) {
-                lines.add(line(ledgerProperties.taxCode(), ledgerProperties.taxName(),
-                        AccountClass.LIABILITY, BigDecimal.ZERO, invoice.tax().amount(), currency, "IGV"));
+                lines.add(JournalEntryLineDraft.credit(accounts.get(PostingRole.SALES_TAX),
+                        invoice.tax().amount(), "IGV", null));
             }
-            lines.add(line(ledgerProperties.revenueCode(), ledgerProperties.revenueName(),
-                    AccountClass.INCOME, BigDecimal.ZERO, invoice.untaxed().amount(), currency, "Ingreso"));
+            lines.add(JournalEntryLineDraft.credit(accounts.get(PostingRole.REVENUE),
+                    invoice.untaxed().amount(), "Ingreso", null));
         } else {
-            lines.add(line(ledgerProperties.expenseCode(), ledgerProperties.expenseName(),
-                    AccountClass.EXPENSE, invoice.untaxed().amount(), BigDecimal.ZERO, currency, "Gasto"));
+            lines.add(JournalEntryLineDraft.debit(accounts.get(PostingRole.EXPENSE),
+                    invoice.untaxed().amount(), "Gasto", null));
             if (invoice.tax().isPositive()) {
-                lines.add(line(ledgerProperties.taxCode(), ledgerProperties.taxName(),
-                        AccountClass.ASSET, invoice.tax().amount(), BigDecimal.ZERO, currency, "IGV crédito"));
+                lines.add(JournalEntryLineDraft.debit(accounts.get(PostingRole.PURCHASE_TAX),
+                        invoice.tax().amount(), "IGV crédito", null));
             }
-            lines.add(line(ledgerProperties.payableCode(), ledgerProperties.payableName(),
-                    AccountClass.LIABILITY, BigDecimal.ZERO, invoice.total().amount(), currency, "CxP"));
+            lines.add(JournalEntryLineDraft.credit(accounts.get(PostingRole.PAYABLE),
+                    invoice.total().amount(), "CxP", null));
         }
         String concept = (invoice.getSide() == InvoiceSide.CUSTOMER ? "Factura cliente " : "Factura proveedor ")
                 + invoice.getDocumentNumber();
@@ -167,14 +173,6 @@ public class InvoiceDocumentService {
                 currency,
                 lines
         );
-    }
-
-    private static JournalEntryLineDraft line(String code, String name, AccountClass accountClass,
-                                              BigDecimal debit, BigDecimal credit, String currency, String memo) {
-        if (code == null || code.isBlank() || name == null || name.isBlank()) {
-            throw new DomainException("Configure valeerp.ledger.* con códigos de cuenta para proponer asientos");
-        }
-        return new JournalEntryLineDraft(code, name, accountClass.name(), debit, credit, memo);
     }
 
     private static void assertTaxConsistent(TaxRate taxRate, Money untaxed, Money tax) {

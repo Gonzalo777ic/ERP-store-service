@@ -11,7 +11,8 @@ public record PosConfigResponse(
         Long journalId,
         Long priceListId,
         String currency,
-        Instant createdAt
+        Instant createdAt,
+        String createdBy, java.time.Instant updatedAt, String updatedBy
 ) {
 
     public static PosConfigResponse from(PosConfig config) {
@@ -24,7 +25,8 @@ public record PosConfigResponse(
                 config.getJournalId(),
                 config.getPriceListId(),
                 config.getCurrency(),
-                config.getCreatedAt()
+                config.getCreatedAt(),
+                config.getCreatedBy(), config.getUpdatedAt(), config.getUpdatedBy()
         );
     }
 }

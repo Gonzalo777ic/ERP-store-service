@@ -1,8 +1,12 @@
 package com.valeerp.sales.client;
 
-import com.valeerp.kernel.Actors;
-import com.valeerp.kernel.DomainException;
-import com.valeerp.kernel.SoftDeletable;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
+import com.valeerp.kernel.Actor;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
+import com.valeerp.partner.PartnerCustomerData;
+import com.valeerp.partner.PartnerCustomerPolicy;
+import com.valeerp.partner.PartnerCustomerView;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -15,15 +19,20 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * Maestro comercial de cliente (ventas). Baja lógica; sin delete físico.
+ * Proyección de lectura de la ficha comercial de un Partner cliente.
+ * Conserva el id usado por la API heredada y por manufactura.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "sales_clients")
-public class SalesClient extends SoftDeletable {
+public class SalesClient extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "partner_id")
+    private Long partnerId;
 
     @Column(name = "country_code", nullable = false, length = 3)
     private String countryCode;
@@ -31,7 +40,7 @@ public class SalesClient extends SoftDeletable {
     @Column(name = "document_kind", nullable = false, length = 24)
     private String documentKind;
 
-    @Column(name = "document_number", nullable = false, length = 32)
+    @Column(name = "document_number", nullable = false, length = PartnerCustomerPolicy.DOCUMENT_LENGTH)
     private String documentNumber;
 
     @Column(name = "legal_name", nullable = false, length = 200)
@@ -65,7 +74,7 @@ public class SalesClient extends SoftDeletable {
     @Column(name = "order_type", nullable = false, length = 16)
     private ClientOrderType orderType;
 
-    @Column(length = 180)
+    @Column(length = PartnerCustomerPolicy.EMAIL_LENGTH)
     private String email;
 
     @Column(length = 40)
@@ -102,85 +111,51 @@ public class SalesClient extends SoftDeletable {
     protected SalesClient() {
     }
 
-    public static SalesClient register(SalesClientWrite write) {
-        SalesClient client = new SalesClient();
-        client.apply(write);
-        return client;
+    void link(Long partnerId) {
+        this.partnerId = partnerId;
     }
 
-    public void rewrite(SalesClientWrite write) {
-        apply(write);
+    void project(PartnerCustomerView view) {
+        this.partnerId = view.id();
+        this.countryCode = view.countryCode();
+        this.documentKind = view.documentKind();
+        this.documentNumber = view.documentNumber();
+        this.legalName = view.legalName();
+        this.tradeName = view.tradeName();
+        this.paternalSurname = view.paternalSurname();
+        this.maternalSurname = view.maternalSurname();
+        this.salespersonUserId = view.salespersonUserId();
+        this.salespersonName = view.salespersonName();
+        this.sectorId = view.sectorId();
+        this.subsectorId = view.subsectorId();
+        this.priceListId = view.priceListId();
+        this.orderType = ClientOrderType.require(view.orderType());
+        this.email = view.email();
+        this.code = view.code();
+        this.currencyCode = view.currencyCode();
+        this.paymentTermId = view.paymentTermId();
+        this.commerceMethod = ClientCommerceMethod.require(view.commerceMethod());
+        this.streetType = view.streetType();
+        this.streetName = view.streetName();
+        this.streetNumber = view.streetNumber();
+        this.apartment = view.apartment();
+        this.district = view.district();
+        this.observations = view.observations();
     }
 
-    public void archive(Instant when) {
-        retire(Actors.currentActor(), when);
+    void archive(String actor, Instant when) {
+        retire(Actor.of(actor), when);
     }
 
-    private void apply(SalesClientWrite write) {
-        requireText(write.countryCode(), "El país es obligatorio");
-        requireText(write.documentKind(), "El tipo de documento es obligatorio");
-        requireText(write.documentNumber(), "El número de documento es obligatorio");
-        requireText(write.legalName(), "El nombre / razón social es obligatorio");
-        if (write.sectorId() == null) {
-            throw new DomainException("El sector es obligatorio");
-        }
-        if (write.subsectorId() == null) {
-            throw new DomainException("El subsector es obligatorio");
-        }
-        if (write.priceListId() == null) {
-            throw new DomainException("La lista de precios es obligatoria");
-        }
-        if (write.paymentTermId() == null) {
-            throw new DomainException("La forma de pago es obligatoria");
-        }
-        requireText(write.streetType(), "El tipo de vía es obligatorio");
-        requireText(write.streetName(), "El nombre de calle/avenida es obligatorio");
-        requireText(write.streetNumber(), "El número es obligatorio");
-        requireText(write.district(), "El distrito es obligatorio");
-        requireText(write.currencyCode(), "La moneda es obligatoria");
-
-        this.countryCode = write.countryCode().trim().toUpperCase();
-        this.documentKind = write.documentKind().trim().toUpperCase();
-        this.documentNumber = write.documentNumber().trim();
-        this.legalName = write.legalName().trim();
-        this.tradeName = blankToNull(write.tradeName());
-        this.paternalSurname = blankToNull(write.paternalSurname());
-        this.maternalSurname = blankToNull(write.maternalSurname());
-        if (isNaturalPerson(this.documentKind)
-                && (this.paternalSurname == null || this.maternalSurname == null)) {
-            throw new DomainException("RUC 10 / persona natural exige apellido paterno y materno");
-        }
-        this.salespersonUserId = write.salespersonUserId();
-        this.salespersonName = blankToNull(write.salespersonName());
-        this.sectorId = write.sectorId();
-        this.subsectorId = write.subsectorId();
-        this.priceListId = write.priceListId();
-        this.orderType = ClientOrderType.require(write.orderType());
-        this.email = blankToNull(write.email());
-        this.code = blankToNull(write.code());
-        this.currencyCode = write.currencyCode().trim().toUpperCase();
-        this.paymentTermId = write.paymentTermId();
-        this.commerceMethod = ClientCommerceMethod.require(write.commerceMethod());
-        this.streetType = write.streetType().trim();
-        this.streetName = write.streetName().trim();
-        this.streetNumber = write.streetNumber().trim();
-        this.apartment = blankToNull(write.apartment());
-        this.district = write.district().trim();
-        this.observations = blankToNull(write.observations());
+    PartnerCustomerData toData() {
+        return new PartnerCustomerData(countryCode, documentKind, documentNumber, legalName, tradeName,
+                paternalSurname, maternalSurname, salespersonUserId, salespersonName, sectorId, subsectorId,
+                priceListId, orderType.name(), email, code, currencyCode, paymentTermId, commerceMethod.name(),
+                streetType, streetName, streetNumber, apartment, district, observations);
     }
 
-    private static boolean isNaturalPerson(String documentKind) {
-        return "RUC_10".equals(documentKind) || "DNI".equals(documentKind);
-    }
-
-    private static void requireText(String value, String message) {
-        if (value == null || value.isBlank()) {
-            throw new DomainException(message);
-        }
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
+    public Long getPartnerId() {
+        return partnerId;
     }
 
     public Long getId() {

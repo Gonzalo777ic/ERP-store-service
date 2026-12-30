@@ -2,7 +2,6 @@ package com.valeerp.store.service.service;
 
 import com.valeerp.store.service.model.*;
 import com.valeerp.store.service.repository.PromotionRepository;
-import com.valeerp.store.service.repository.SaleDetailRepository;
 import com.valeerp.store.service.repository.SaleRepository;
 import com.valeerp.store.service.repository.TaxRateRepository;
 import com.valeerp.kernel.DomainException;
@@ -12,11 +11,16 @@ import com.valeerp.sales.Discount;
 import com.valeerp.sales.PricedLine;
 import com.valeerp.sales.SaleTotals;
 import com.valeerp.sales.StockClient;
-import com.valeerp.store.service.controller.SaleController.ReferenceDTO;
 import com.valeerp.sales.RegisterSale;
+import com.valeerp.sales.SaleOrderIssuer;
+import com.valeerp.sales.SaleRegistrar;
+import com.valeerp.customer.CustomerService;
+import com.valeerp.sales.SaleCancelled;
+import com.valeerp.sales.SaleConfirmed;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,15 +36,15 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class SaleService {
+public class SaleService implements SaleOrderIssuer, SaleRegistrar {
 
     private final SaleRepository saleRepository;
-    private final SaleDetailRepository saleDetailRepository;
-    private final AccountingService accountingService;
+    private final ApplicationEventPublisher events;
     private final CatalogClient catalogClient;
     private final StockClient stockClient;
     private final TaxRateRepository taxRateRepository;
     private final PromotionRepository promotionRepository;
+    private final CustomerService customerService;
     private final com.valeerp.sales.CommissionService commissionService;
 
     @Value("${valeerp.currency}")
@@ -64,6 +68,12 @@ public class SaleService {
         return Arrays.stream(PaymentConditionEnum.values())
                 .map(pc -> new ReferenceDTO(pc.name(), pc.getDescription()))
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public Long register(RegisterSale request) {
+        return createSale(request).getId();
     }
 
     @Transactional
@@ -91,95 +101,73 @@ public class SaleService {
                     line.quantity(),
                     taxRate.rateAsDecimal(),
                     promotion == null ? null : promotion.getType(),
-                    promotion == null ? null : BigDecimal.valueOf(promotion.getDiscountValue()),
+                    promotion == null ? null : promotion.getDiscountValue(),
                     lineDiscount
             ));
         }
         Discount globalDiscount = Discount.optional(request.globalDiscountKind(), request.globalDiscountValue());
         SaleTotals totals = SaleTotals.compute(drafts, globalDiscount);
-        List<PricedLine> priced = totals.lines();
 
         LocalDate finalDueDate = calculateDueDate(request.saleDate(), request.creditStartDate(), request.numberOfInstallments(), paymentCondition);
-        Money totalMoney = totals.net();
-
-        Sale newSale = Sale.builder()
-                .clientId(request.clientId())
-                .saleDate(request.saleDate())
-                .type(saleType)
-                .paymentCondition(paymentCondition)
-                .sellerId(request.sellerId())
-                .totalAmount(totals.net().amount())
-                .totalDiscount(totals.totalDiscount().amount())
-                .globalDiscount(totals.globalDiscount().amount())
-                .taxAmount(totals.tax().amount())
-                .baseAmount(totals.base().amount())
-                .salesTeamId(request.salesTeamId())
-                .territoryId(request.territoryId())
-                .commissionRuleId(request.commissionRuleId())
-                .status(SaleStatus.EMITIDA)
-                .dueDate(LocalDateTime.of(finalDueDate, request.saleDate().toLocalTime()))
-                .creditDays(request.creditDays())
-                .build();
-
-        Sale savedSale = saleRepository.save(newSale);
-
-        AccountsReceivable ar = AccountsReceivable.open(savedSale, totalMoney);
-
         LocalDate baseDate = request.creditStartDate() != null
                 ? request.creditStartDate()
                 : request.saleDate().toLocalDate();
-
-        for (Installment installment : generateInstallments(
-                paymentCondition,
-                request.numberOfInstallments(),
-                baseDate,
-                totalMoney
-        )) {
-            ar.addInstallment(installment);
-        }
-
-        savedSale.setAccountsReceivable(ar);
-        savedSale = saleRepository.save(savedSale);
-
-        int index = 0;
-        for (RegisterSale.Line line : request.details()) {
-            PricedLine pricedLine = priced.get(index++);
-            SaleDetail detail = new SaleDetail();
-            detail.setSale(savedSale);
-            detail.setProductId(line.productId());
-            detail.setUnitPrice(pricedLine.gross().amount().divide(BigDecimal.valueOf(line.quantity()), Money.SCALE, Money.ROUNDING));
-            detail.setQuantity(line.quantity());
-            detail.setSubtotal(pricedLine.net().amount());
-            detail.setLineDiscount(pricedLine.promotionDiscount().plus(pricedLine.lineDiscount()).amount());
-            detail.setGlobalDiscountShare(pricedLine.globalDiscountShare().amount());
-            detail.setTaxAmount(pricedLine.tax().amount());
-            detail.setBaseAmount(pricedLine.base().amount());
-            detail.setTaxRateId(line.taxRateId());
-            detail.setPromotionId(line.promotionId());
-            saleDetailRepository.save(detail);
-        }
-
-        try {
-            stockClient.issue(savedSale.getId(), "Venta " + savedSale.getId(), request.details().stream()
-                    .map(line -> new StockClient.StockLine(line.productId(), line.quantity()))
-                    .toList());
-            accountingService.recordSale(savedSale, totals.tax(), totals.base());
-            if (request.commissionRuleId() != null) {
-                commissionService.accrueForSale(
-                        savedSale.getId(),
-                        savedSale.getSellerId(),
-                        request.commissionRuleId(),
-                        totals.base()
-                );
-            }
-        } catch (RuntimeException exception) {
-            stockClient.reverse(savedSale.getId(), "SALES", "Fallo al registrar la venta");
-            savedSale.setStatus(SaleStatus.CANCELADA);
-            saleRepository.save(savedSale);
-            throw exception;
+        Sale savedSale = register(request, saleType, paymentCondition, totals, finalDueDate,
+                generateInstallments(paymentCondition, request.numberOfInstallments(), baseDate, totals.net()),
+                null, null);
+        if (request.commissionRuleId() != null) {
+            commissionService.accrueForSale(
+                    savedSale.getId(),
+                    savedSale.getSellerId(),
+                    request.commissionRuleId(),
+                    totals.base()
+            );
         }
 
         log.info("Venta #{} registrada.", savedSale.getId());
+        return savedSale;
+    }
+
+    @Override
+    @Transactional
+    public Long issue(OrderSale order) {
+        if (!currency.equals(order.totals().net().currency())) {
+            throw new DomainException("La venta solo puede emitirse en " + currency);
+        }
+        SaleTypeEnum type = order.business() ? SaleTypeEnum.FACTURA : SaleTypeEnum.BOLETA;
+        PaymentConditionEnum condition = order.creditDays() > 0
+                ? PaymentConditionEnum.CREDITO : PaymentConditionEnum.CONTADO;
+        LocalDate dueDate = order.saleDate().toLocalDate().plusDays(Math.max(order.creditDays(), 0));
+        RegisterSale request = new RegisterSale(customerService.requireForPartner(order.partnerId()).getId(),
+                order.saleDate(), null, type.name(), condition.name(), order.creditDays(), order.sellerId(), 1,
+                null, null, order.salesTeamId(), order.territoryId(), order.commissionRuleId(), order.lines());
+        Installment installment = Installment.schedule(1, dueDate, order.totals().net());
+        return register(request, type, condition, order.totals(), dueDate, List.of(installment),
+                order.branchId(), order.warehouseId()).getId();
+    }
+
+    private Sale register(RegisterSale request, SaleTypeEnum type, PaymentConditionEnum condition,
+                          SaleTotals totals, LocalDate dueDate, List<Installment> installments,
+                          Long branchId, Long warehouseId) {
+        Sale newSale = Sale.issue(request, type, condition, totals,
+                LocalDateTime.of(dueDate, request.saleDate().toLocalTime()));
+        List<PricedLine> priced = totals.lines();
+        for (int index = 0; index < request.details().size(); index++) {
+            newSale.addDetail(request.details().get(index), priced.get(index));
+        }
+
+        Sale savedSale = saleRepository.save(newSale);
+        Money totalMoney = totals.net();
+        AccountsReceivable ar = AccountsReceivable.open(savedSale, totalMoney);
+        installments.forEach(ar::addInstallment);
+        savedSale.attachReceivable(ar);
+        savedSale = saleRepository.save(savedSale);
+
+        stockClient.issue(savedSale.getId(), branchId, "Venta " + savedSale.getId(), request.details().stream()
+                .map(line -> new StockClient.StockLine(line.productId(), line.quantity(), warehouseId))
+                .toList());
+        events.publishEvent(new SaleConfirmed(savedSale.getId(), savedSale.getType().name(),
+                savedSale.getSaleDate().toLocalDate(), totalMoney, totals.tax(), totals.base()));
         return savedSale;
     }
 
@@ -187,12 +175,9 @@ public class SaleService {
     public void cancelSale(Long id) {
         Sale sale = saleRepository.findById(id)
                 .orElseThrow(() -> new DomainException("Venta no encontrada"));
-        if (sale.getStatus() == SaleStatus.CANCELADA) {
-            throw new DomainException("La venta ya está cancelada");
-        }
-        stockClient.reverse(sale.getId(), "SALES", "Anulación de venta " + sale.getId());
-        accountingService.reverseSale(sale);
-        sale.setStatus(SaleStatus.CANCELADA);
+        sale.cancel();
+        stockClient.reverse(sale.getId(), StockClient.SALES, "Anulación de venta " + sale.getId());
+        events.publishEvent(new SaleCancelled(sale.getId()));
         if (sale.getAccountsReceivable() != null) {
             sale.getAccountsReceivable().cancel();
         }

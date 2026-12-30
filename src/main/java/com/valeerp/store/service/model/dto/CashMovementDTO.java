@@ -29,7 +29,7 @@ public class CashMovementDTO {
                 .id(entity.getId())
                 .movementDate(entity.getMovementDate())
                 .type(entity.getType())
-                .amount(entity.getAmountValue())
+                .amount(entity.getAmount())
                 .currency(entity.getCurrencyCode())
                 .paymentMethodName(entity.getPaymentMethod() != null ? entity.getPaymentMethod().getName() : null)
                 .concept(entity.getConcept())

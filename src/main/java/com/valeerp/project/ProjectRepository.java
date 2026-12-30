@@ -14,5 +14,7 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 
     Page<Project> findByPartnerId(Long partnerId, Pageable pageable);
 
+    Page<Project> findByStatusAndPartnerId(ProjectStatus status, Long partnerId, Pageable pageable);
+
     Optional<Project> findByCode(String code);
 }

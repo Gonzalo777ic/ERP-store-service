@@ -1,5 +1,11 @@
 package com.valeerp.treasury;
 
+import com.valeerp.kernel.DomainEntity;
+import jakarta.persistence.EntityListeners;
+import com.valeerp.kernel.company.CompanyGuard;
+import com.valeerp.kernel.company.CompanyOwned;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
@@ -25,8 +31,10 @@ import java.util.List;
  * Lote de pagos masivos a proveedores. Agregado con estados; anulación por cancelación/reverso.
  */
 @Entity
+@EntityListeners(CompanyGuard.class)
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "mass_vendor_payments")
-public class MassVendorPayment {
+public class MassVendorPayment extends DomainEntity implements CompanyOwned {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -146,6 +154,13 @@ public class MassVendorPayment {
         }
         this.status = MassPaymentStatus.POSTED;
         this.postedAt = when == null ? Instant.now() : when;
+    }
+
+    public void linkPosting(MassVendorPaymentLine line, Long movementId, Long paymentId) {
+        if (status != MassPaymentStatus.POSTED || !lines.contains(line)) {
+            throw new DomainException("La línea no pertenece a este lote contabilizado");
+        }
+        line.linkPosting(movementId, paymentId);
     }
 
     public void cancel(Instant when) {

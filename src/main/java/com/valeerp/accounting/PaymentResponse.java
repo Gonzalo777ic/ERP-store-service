@@ -18,7 +18,8 @@ public record PaymentResponse(
         String referenceNumber,
         String status,
         Instant confirmedAt,
-        List<AllocationResponse> allocations
+        List<AllocationResponse> allocations,
+        Long paymentMethodId
 ) {
 
     public record AllocationResponse(Long id, Long invoiceId, BigDecimal amount) {
@@ -43,7 +44,8 @@ public record PaymentResponse(
                                 a.getId(),
                                 a.getInvoice().getId(),
                                 a.amount().amount()))
-                        .toList()
+                        .toList(),
+                payment.getPaymentMethodId()
         );
     }
 }

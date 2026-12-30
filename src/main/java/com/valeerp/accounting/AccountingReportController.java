@@ -1,6 +1,7 @@
 package com.valeerp.accounting;
 
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -10,12 +11,22 @@ import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/accounting/reports")
+@PreAuthorize(AccountingRoles.READ)
 public class AccountingReportController {
 
     private final AccountingReportService reportService;
 
-    public AccountingReportController(AccountingReportService reportService) {
+    private final IncomeStatementService incomeStatementService;
+
+    public AccountingReportController(AccountingReportService reportService,
+                                      IncomeStatementService incomeStatementService) {
         this.reportService = reportService;
+        this.incomeStatementService = incomeStatementService;
+    }
+
+    @GetMapping("/income-statement")
+    public IncomeStatementResponse incomeStatement(@RequestParam Long companyId, @RequestParam Long periodId) {
+        return incomeStatementService.build(companyId, periodId);
     }
 
     @GetMapping("/trial-balance")

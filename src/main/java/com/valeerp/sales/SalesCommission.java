@@ -1,5 +1,8 @@
 package com.valeerp.sales;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import jakarta.persistence.Column;
@@ -18,8 +21,9 @@ import java.time.Instant;
  * Comisión de vendedor calculada en backend. Libro: cancelación por estado, no delete.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "sales_commissions")
-public class SalesCommission {
+public class SalesCommission extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

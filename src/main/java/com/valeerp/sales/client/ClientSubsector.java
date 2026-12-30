@@ -1,7 +1,9 @@
 package com.valeerp.sales.client;
 
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -10,8 +12,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "client_subsectors")
-public class ClientSubsector extends SoftDeletable {
+public class ClientSubsector extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

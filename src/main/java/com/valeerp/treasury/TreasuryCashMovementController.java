@@ -1,5 +1,7 @@
 package com.valeerp.treasury;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -44,14 +46,16 @@ public class TreasuryCashMovementController {
         return CashMovementResponse.from(cashMovementService.require(id));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_CASH_MOVEMENT_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CashMovementResponse create(@RequestBody CashMovementCreateRequest request) {
         return CashMovementResponse.from(cashMovementService.createManual(request));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_CASH_MOVEMENT_WRITE)
     @PostMapping("/{id}/void")
     public CashMovementResponse voidMovement(@PathVariable Long id, @RequestBody CashMovementVoidRequest request) {
-        return CashMovementResponse.from(cashMovementService.voidMovement(id, request.reason()));
+        return CashMovementResponse.from(cashMovementService.voidManually(id, request.reason()));
     }
 }

@@ -1,9 +1,14 @@
 package com.valeerp.store.service.model;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import com.valeerp.treasury.CashChannel;
+import com.valeerp.treasury.PaymentMethod;
+import com.valeerp.treasury.PaymentMethodKind;
 import com.valeerp.treasury.TreasuryPolicy;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -27,8 +32,9 @@ import java.time.ZoneOffset;
  * Libro de movimientos de efectivo/banco. No se oculta ni borra; anulación por compensación.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "cash_movements")
-public class CashMovement {
+public class CashMovement extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -65,7 +71,7 @@ public class CashMovement {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "payment_method_id")
-    private PaymentMethodConfig paymentMethod;
+    private PaymentMethod paymentMethod;
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "collection_id")
@@ -107,7 +113,7 @@ public class CashMovement {
     }
 
     public static CashMovement record(CashMovementType type, Money money, CashChannel channel,
-                                      PaymentMethodConfig paymentMethod, Long cashRegisterId,
+                                      PaymentMethod paymentMethod, Long cashRegisterId,
                                       Long cashSessionId, Long bankAccountId, String concept,
                                       String externalReference, String sourceDocumentType,
                                       Long sourceDocumentId, Actor actor, Instant when) {
@@ -185,7 +191,7 @@ public class CashMovement {
         if (collection.getAmount() == null || collection.getAmount().signum() <= 0) {
             throw new DomainException("El monto del cobro debe ser positivo");
         }
-        Money money = Money.of(collection.getAmount(), TreasuryPolicy.DEFAULT_CURRENCY.code());
+        Money money = collection.money();
         Instant resolved = when == null ? Instant.now() : when;
         CashMovement movement = record(
                 CashMovementType.INCOME,
@@ -216,6 +222,12 @@ public class CashMovement {
         }
         if (status != CashMovementStatus.PROCESSED) {
             throw new DomainException("Solo un movimiento procesado se puede anular");
+        }
+        if (type == CashMovementType.COMPENSATION) {
+            throw new DomainException("Una compensación no se puede anular");
+        }
+        if (type == CashMovementType.ADJUSTMENT) {
+            throw new DomainException("Un ajuste de arqueo no se puede anular");
         }
         Instant resolved = when == null ? Instant.now() : when;
         Actor resolvedActor = actor == null ? Actor.SYSTEM : actor;
@@ -255,10 +267,11 @@ public class CashMovement {
 
     /**
      * Efecto neto sobre el saldo de caja de la sesión (ingresos positivos, egresos negativos).
-     * Los movimientos {@link CashMovementStatus#ANNULLED} no cuentan; la compensación sí.
+     * Un movimiento {@link CashMovementStatus#ANNULLED} conserva su efecto y su compensación lo invierte,
+     * de modo que el par suma cero.
      */
     public Money signedEffectOnCash() {
-        if (status != CashMovementStatus.PROCESSED) {
+        if (status == CashMovementStatus.PENDING) {
             return Money.zero(currencyCode);
         }
         Money value = money();
@@ -268,6 +281,12 @@ public class CashMovement {
             case ADJUSTMENT -> value;
             case COMPENSATION -> compensationEffect(value);
         };
+    }
+
+    /** Solo el efectivo físico altera el saldo de la caja; sin método se asume efectivo. */
+    public boolean affectsPhysicalCash() {
+        return channel == CashChannel.CASH_REGISTER
+                && (paymentMethod == null || paymentMethod.getKind() == PaymentMethodKind.CASH);
     }
 
     /**
@@ -303,12 +322,7 @@ public class CashMovement {
         return type;
     }
 
-    /** Compatibilidad con DTOs/legacy que leían Double. */
-    public Double getAmount() {
-        return amount == null ? null : amount.doubleValue();
-    }
-
-    public BigDecimal getAmountValue() {
+    public BigDecimal getAmount() {
         return amount;
     }
 
@@ -332,7 +346,7 @@ public class CashMovement {
         return bankAccountId;
     }
 
-    public PaymentMethodConfig getPaymentMethod() {
+    public PaymentMethod getPaymentMethod() {
         return paymentMethod;
     }
 

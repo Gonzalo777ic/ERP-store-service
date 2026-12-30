@@ -1,5 +1,7 @@
 package com.valeerp.partner;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,17 +35,20 @@ public class PaymentTermController {
         return PaymentTermResponse.from(paymentTermService.require(id));
     }
 
+    @RequiresPermission(WritePermission.CONTACTS_CATALOG_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PaymentTermResponse create(@RequestBody PaymentTermRequest request) {
         return PaymentTermResponse.from(paymentTermService.create(request));
     }
 
+    @RequiresPermission(WritePermission.CONTACTS_CATALOG_WRITE)
     @PutMapping("/{id}")
     public PaymentTermResponse update(@PathVariable Long id, @RequestBody PaymentTermRequest request) {
         return PaymentTermResponse.from(paymentTermService.update(id, request));
     }
 
+    @RequiresPermission(WritePermission.CONTACTS_CATALOG_UNLINK)
     @PostMapping("/{id}/retire")
     public ResponseEntity<Void> retire(@PathVariable Long id) {
         paymentTermService.retire(id);

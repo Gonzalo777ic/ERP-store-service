@@ -1,8 +1,10 @@
 package com.valeerp.helpdesk;
 
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.DomainException;
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -19,8 +21,9 @@ import java.time.Instant;
  * Adjunto de ticket como metadatos locales (sin storage externo obligatorio). Soft-delete.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "helpdesk_ticket_attachments")
-public class TicketAttachment extends SoftDeletable {
+public class TicketAttachment extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -45,9 +48,6 @@ public class TicketAttachment extends SoftDeletable {
     @Column(name = "file_name", length = 255)
     private String fileName;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
-
     protected TicketAttachment() {
     }
 
@@ -63,7 +63,6 @@ public class TicketAttachment extends SoftDeletable {
         attachment.contentType = blankToNull(contentType);
         attachment.applySize(sizeBytes);
         attachment.fileName = blankToNull(fileName);
-        attachment.createdAt = createdAt;
         return attachment;
     }
 
@@ -101,10 +100,6 @@ public class TicketAttachment extends SoftDeletable {
 
     public String getFileName() {
         return fileName;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 
     private void applyLabel(String label) {

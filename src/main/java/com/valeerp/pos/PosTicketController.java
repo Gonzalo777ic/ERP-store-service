@@ -1,5 +1,7 @@
 package com.valeerp.pos;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
@@ -13,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/pos/tickets")
@@ -37,33 +41,57 @@ public class PosTicketController {
                 .map(PosTicketResponse::from));
     }
 
+    @GetMapping("/prices")
+    public List<PosPricingClient.PricedProduct> prices(@RequestParam Long posConfigId,
+                                                       @RequestParam List<Long> productIds) {
+        return ticketService.prices(posConfigId, productIds);
+    }
+
     @GetMapping("/{id}")
     public PosTicketResponse get(@PathVariable Long id) {
         PosTicket ticket = ticketService.require(id);
         return PosTicketResponse.from(ticket, ticketService.reversalsOf(id));
     }
 
+    @RequiresPermission(WritePermission.POS_TICKET_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PosTicketResponse open(@RequestBody PosTicketOpenRequest request) {
         return PosTicketResponse.from(ticketService.open(request));
     }
 
+    @RequiresPermission(WritePermission.POS_TICKET_CREATE)
+    @PostMapping("/preview")
+    public PosTicketResponse preview(@RequestBody PosTicketPreviewRequest request) {
+        return PosTicketResponse.from(ticketService.preview(request));
+    }
+
+    @RequiresPermission(WritePermission.POS_TICKET_CREATE)
+    @PostMapping("/checkout")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PosTicketResponse checkout(@RequestBody PosTicketCheckoutRequest request) {
+        return PosTicketResponse.from(ticketService.checkout(request));
+    }
+
+    @RequiresPermission(WritePermission.POS_TICKET_WRITE)
     @PostMapping("/{id}/lines")
     public PosTicketResponse addLine(@PathVariable Long id, @RequestBody PosTicketAddLineRequest request) {
         return PosTicketResponse.from(ticketService.addLine(id, request));
     }
 
+    @RequiresPermission(WritePermission.POS_TICKET_WRITE)
     @PostMapping("/{id}/payments")
     public PosTicketResponse addPayment(@PathVariable Long id, @RequestBody PosTicketAddPaymentRequest request) {
         return PosTicketResponse.from(ticketService.addPayment(id, request));
     }
 
+    @RequiresPermission(WritePermission.POS_TICKET_WRITE)
     @PostMapping("/{id}/post")
     public PosTicketResponse post(@PathVariable Long id) {
         return PosTicketResponse.from(ticketService.post(id));
     }
 
+    @RequiresPermission(WritePermission.POS_TICKET_WRITE)
     @PostMapping("/{id}/void")
     public PosTicketResponse voidTicket(@PathVariable Long id, @RequestBody PosTicketVoidRequest request) {
         PosTicket ticket = ticketService.voidTicket(id, request);

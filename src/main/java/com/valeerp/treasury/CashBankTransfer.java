@@ -1,5 +1,11 @@
 package com.valeerp.treasury;
 
+import com.valeerp.kernel.DomainEntity;
+import jakarta.persistence.EntityListeners;
+import com.valeerp.kernel.company.CompanyGuard;
+import com.valeerp.kernel.company.CompanyOwned;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
@@ -20,8 +26,10 @@ import java.time.Instant;
  * Al publicar genera movimientos del libro; anulación por compensación, no delete.
  */
 @Entity
+@EntityListeners(CompanyGuard.class)
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "cash_bank_transfers")
-public class CashBankTransfer {
+public class CashBankTransfer extends DomainEntity implements CompanyOwned {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -127,6 +135,14 @@ public class CashBankTransfer {
             throw new DomainException("Solo una transferencia publicada se puede anular");
         }
         this.status = TransferStatus.VOIDED;
+        this.voidedAt = when == null ? Instant.now() : when;
+    }
+
+    public void discard(Instant when) {
+        if (status != TransferStatus.DRAFT) {
+            throw new DomainException("Solo un borrador se puede descartar");
+        }
+        this.status = TransferStatus.DISCARDED;
         this.voidedAt = when == null ? Instant.now() : when;
     }
 

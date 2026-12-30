@@ -12,6 +12,8 @@ public interface AccountingPeriodRepository extends JpaRepository<AccountingPeri
 
     Optional<AccountingPeriod> findByCompanyIdAndCode(Long companyId, String code);
 
+    Optional<AccountingPeriod> findFirstByCompanyIdAndEndDateBeforeOrderByEndDateDesc(Long companyId, LocalDate date);
+
     List<AccountingPeriod> findByCompanyIdAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
             Long companyId, LocalDate onOrBefore, LocalDate onOrAfter);
 }

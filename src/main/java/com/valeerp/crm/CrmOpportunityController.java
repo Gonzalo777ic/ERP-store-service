@@ -1,5 +1,7 @@
 package com.valeerp.crm;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -47,32 +49,38 @@ public class CrmOpportunityController {
         return OpportunityResponse.from(opportunityService.require(id));
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public OpportunityResponse create(@RequestBody OpportunityCreateRequest request) {
         return OpportunityResponse.from(opportunityService.create(request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_WRITE)
     @PutMapping("/{id}")
     public OpportunityResponse update(@PathVariable Long id, @RequestBody OpportunityUpdateRequest request) {
         return OpportunityResponse.from(opportunityService.update(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_WRITE)
     @PostMapping("/{id}/move-stage")
     public OpportunityResponse moveStage(@PathVariable Long id, @RequestBody OpportunityMoveStageRequest request) {
         return OpportunityResponse.from(opportunityService.moveStage(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_WRITE)
     @PostMapping("/{id}/win")
     public OpportunityResponse win(@PathVariable Long id) {
         return OpportunityResponse.from(opportunityService.win(id));
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_WRITE)
     @PostMapping("/{id}/lose")
     public OpportunityResponse lose(@PathVariable Long id, @RequestBody OpportunityLoseRequest request) {
         return OpportunityResponse.from(opportunityService.lose(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_WRITE)
     @PostMapping("/{id}/cancel")
     public OpportunityResponse cancel(@PathVariable Long id) {
         return OpportunityResponse.from(opportunityService.cancel(id));

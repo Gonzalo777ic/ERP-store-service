@@ -30,6 +30,17 @@ public class CatalogPromotionService {
                 .orElseThrow(() -> new DomainException(DomainExceptionHandler.NOT_FOUND_CODE, "Promoción no encontrada"));
     }
 
+    public java.util.List<CatalogPromotion> listActive() {
+        java.time.Instant now = timeProvider.now();
+        return promotionRepository.findAll().stream().filter(promotion -> promotion.isActiveAt(now)).toList();
+    }
+
+    public boolean isActive(Long id) {
+        return promotionRepository.findById(id)
+                .filter(promotion -> !promotion.isRetired() && promotion.isActiveAt(timeProvider.now()))
+                .isPresent();
+    }
+
     public CatalogPromotion requireActive(Long id) {
         CatalogPromotion promotion = require(id);
         if (!promotion.isActiveAt(timeProvider.now())) {

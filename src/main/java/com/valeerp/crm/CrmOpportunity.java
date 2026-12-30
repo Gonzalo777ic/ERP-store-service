@@ -1,5 +1,8 @@
 package com.valeerp.crm;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import jakarta.persistence.Column;
@@ -18,8 +21,9 @@ import java.time.Instant;
  * Oportunidad del pipeline. Documento con estados; cierre por métodos de dominio, no delete.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "crm_opportunities")
-public class CrmOpportunity {
+public class CrmOpportunity extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

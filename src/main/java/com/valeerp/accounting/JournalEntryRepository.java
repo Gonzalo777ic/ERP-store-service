@@ -8,12 +8,30 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 public interface JournalEntryRepository extends JpaRepository<JournalEntry, Long> {
 
     Page<JournalEntry> findByCompanyIdOrderByEntryDateDescIdDesc(Long companyId, Pageable pageable);
 
+    List<JournalEntry> findByCompanyIdOrderByEntryDateDescIdDesc(Long companyId);
+
+    List<JournalEntry> findAllByOrderByEntryDateDescIdDesc();
+
+    @Query("select e.legacyEntryId from JournalEntry e where e.legacyEntryId is not null")
+    List<Long> findImportedLegacyIds();
+
+    @Query("select distinct e.companyId from JournalEntry e")
+    List<Long> findDistinctCompanyIds();
+
+    Optional<JournalEntry> findBySourceKey(String sourceKey);
+
+    boolean existsByCompanyIdAndConcept(Long companyId, String concept);
+
     List<JournalEntry> findByReferenceDocumentOrderByIdAsc(String referenceDocument);
+
+    long countByCompanyIdAndStatusAndEntryDateBetween(Long companyId, JournalEntryStatus status,
+                                                      LocalDate fromDate, LocalDate toDate);
 
     List<JournalEntry> findByCompanyIdAndReferenceDocument(Long companyId, String referenceDocument);
 

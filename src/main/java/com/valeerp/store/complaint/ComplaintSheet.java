@@ -1,5 +1,8 @@
 package com.valeerp.store.complaint;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
@@ -20,8 +23,9 @@ import java.util.List;
  * Hoja del libro de reclamaciones. El número, el monto y el estado solo cambian por sus métodos.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "complaint_sheets")
-public class ComplaintSheet {
+public class ComplaintSheet extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -397,5 +401,10 @@ public class ComplaintSheet {
             throw new DomainException("El actor de la transición es obligatorio");
         }
         return actor.id();
+    }
+
+    @Override
+    public Long getId() {
+        return id;
     }
 }

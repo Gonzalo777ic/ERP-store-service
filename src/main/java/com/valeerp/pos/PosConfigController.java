@@ -1,5 +1,7 @@
 package com.valeerp.pos;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -39,17 +41,20 @@ public class PosConfigController {
         return PosConfigResponse.from(configService.require(id));
     }
 
+    @RequiresPermission(WritePermission.POS_CONFIG_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PosConfigResponse create(@RequestBody PosConfigCreateRequest request) {
         return PosConfigResponse.from(configService.create(request));
     }
 
+    @RequiresPermission(WritePermission.POS_CONFIG_WRITE)
     @PutMapping("/{id}")
     public PosConfigResponse update(@PathVariable Long id, @RequestBody PosConfigUpdateRequest request) {
         return PosConfigResponse.from(configService.update(id, request));
     }
 
+    @RequiresPermission(WritePermission.POS_CONFIG_UNLINK)
     @PostMapping("/{id}/retire")
     public ResponseEntity<Void> retire(@PathVariable Long id) {
         configService.retire(id);

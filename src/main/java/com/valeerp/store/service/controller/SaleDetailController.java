@@ -1,9 +1,11 @@
 package com.valeerp.store.service.controller;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
+import com.valeerp.kernel.error.ApiProblemException;
 import com.valeerp.store.service.model.SaleDetail;
 import com.valeerp.store.service.repository.SaleDetailRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -41,15 +43,17 @@ public class SaleDetailController {
      * ...
      * }
      */
+    @RequiresPermission(WritePermission.SALES_SALE_WRITE)
     @PostMapping
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_USER')")
-    public ResponseEntity<String> addSaleDetail(@RequestBody SaleDetail detail) {
-        return ResponseEntity.badRequest().body("Las líneas se registran con la venta. El detalle no se altera por fuera del agregado");
+    public ResponseEntity<Void> addSaleDetail() {
+        throw ApiProblemException.invalid("Las líneas se registran con la venta. El detalle no se altera por fuera del agregado");
     }
 
+    @RequiresPermission(WritePermission.SALES_SALE_WRITE)
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_USER')")
-    public ResponseEntity<String> deleteSaleDetail(@PathVariable Long id) {
-        return ResponseEntity.badRequest().body("Una línea de venta no se borra. Anule la venta o registre una devolución");
+    public ResponseEntity<Void> deleteSaleDetail(@PathVariable Long id) {
+        throw ApiProblemException.invalid("Una línea de venta no se borra. Anule la venta o registre una devolución");
     }
 }

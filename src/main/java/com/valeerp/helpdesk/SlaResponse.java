@@ -9,7 +9,8 @@ public record SlaResponse(
         String description,
         int responseHours,
         int resolutionHours,
-        Instant createdAt
+        Instant createdAt,
+        String createdBy, java.time.Instant updatedAt, String updatedBy
 ) {
 
     public static SlaResponse from(HelpdeskSla sla) {
@@ -20,7 +21,8 @@ public record SlaResponse(
                 sla.getDescription(),
                 sla.getResponseHours(),
                 sla.getResolutionHours(),
-                sla.getCreatedAt()
+                sla.getCreatedAt(),
+                sla.getCreatedBy(), sla.getUpdatedAt(), sla.getUpdatedBy()
         );
     }
 }

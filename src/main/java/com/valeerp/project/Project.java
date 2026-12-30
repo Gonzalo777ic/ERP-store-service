@@ -1,10 +1,12 @@
 package com.valeerp.project;
 
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.DomainExceptionHandler;
 import com.valeerp.kernel.Money;
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -29,8 +31,9 @@ import java.util.Locale;
  * Proyecto maestro. Soft-delete al archivar; tareas y partes viven como documentos con estados.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "projects")
-public class Project extends SoftDeletable {
+public class Project extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -61,9 +64,6 @@ public class Project extends SoftDeletable {
     @Column(nullable = false, length = 3)
     private String currency;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
-
     @Column(name = "closed_at")
     private Instant closedAt;
 
@@ -86,7 +86,6 @@ public class Project extends SoftDeletable {
         project.managerUserId = managerUserId;
         project.status = ProjectStatus.DRAFT;
         project.applyBudget(plannedBudget);
-        project.createdAt = createdAt;
         return project;
     }
 
@@ -217,6 +216,21 @@ public class Project extends SoftDeletable {
         return total;
     }
 
+    /** Presupuesto aún no consumido por partes confirmados; negativo si hay exceso. */
+    public Money remainingBudget() {
+        return plannedBudgetMoney().minus(confirmedBillableTotal());
+    }
+
+    /** Porcentaje del presupuesto consumido; nulo cuando no hay presupuesto planificado. */
+    public BigDecimal budgetUsagePercent() {
+        if (plannedBudget.signum() <= 0) {
+            return null;
+        }
+        return confirmedBillableTotal().amount()
+                .multiply(ProjectPolicy.PERCENT_BASE)
+                .divide(plannedBudget, ProjectPolicy.PERCENT_SCALE, Money.ROUNDING);
+    }
+
     public BigDecimal plannedTaskHours() {
         return tasks.stream()
                 .filter(task -> task.getStatus() != TaskStatus.CANCELLED)
@@ -279,10 +293,6 @@ public class Project extends SoftDeletable {
 
     public String getCurrency() {
         return currency;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 
     public Instant getClosedAt() {

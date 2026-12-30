@@ -10,7 +10,8 @@ public record JournalEntryLineResponse(
         BigDecimal debit,
         BigDecimal credit,
         String currencyCode,
-        String memo
+        String memo,
+        Long costCenterId
 ) {
 
     public static JournalEntryLineResponse from(JournalEntryLine line) {
@@ -22,7 +23,8 @@ public record JournalEntryLineResponse(
                 line.debit().amount(),
                 line.credit().amount(),
                 line.getCurrencyCode(),
-                line.getMemo()
+                line.getMemo(),
+                line.getCostCenterId()
         );
     }
 }

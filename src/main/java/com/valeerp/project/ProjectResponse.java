@@ -16,8 +16,11 @@ public record ProjectResponse(
         BigDecimal plannedTaskHours,
         BigDecimal confirmedHours,
         BigDecimal confirmedBillableAmount,
+        BigDecimal remainingBudget,
+        BigDecimal budgetUsagePercent,
         Instant createdAt,
-        Instant closedAt
+        Instant closedAt,
+        String createdBy, java.time.Instant updatedAt, String updatedBy
 ) {
 
     public static ProjectResponse from(Project project) {
@@ -34,8 +37,11 @@ public record ProjectResponse(
                 project.plannedTaskHours(),
                 project.confirmedHours(),
                 project.confirmedBillableTotal().amount(),
+                project.remainingBudget().amount(),
+                project.budgetUsagePercent(),
                 project.getCreatedAt(),
-                project.getClosedAt()
+                project.getClosedAt(),
+                project.getCreatedBy(), project.getUpdatedAt(), project.getUpdatedBy()
         );
     }
 }

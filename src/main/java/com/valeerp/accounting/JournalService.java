@@ -49,6 +49,49 @@ public class JournalService {
                         "Diario no configurado para " + kind.name()));
     }
 
+    /** Devuelve el diario de ventas de la compañía y lo abre si aún no existe. */
+    @Transactional
+    public Journal ensureSalesJournal(Long companyId) {
+        return ensure(companyId, JournalKind.SALES, AccountingPolicy.SALES_JOURNAL_CODE,
+                AccountingPolicy.SALES_JOURNAL_NAME);
+    }
+
+    @Transactional
+    public Journal ensureMiscJournal(Long companyId) {
+        return ensure(companyId, JournalKind.MISC, AccountingPolicy.MISC_JOURNAL_CODE,
+                AccountingPolicy.MISC_JOURNAL_NAME);
+    }
+
+    @Transactional
+    public Journal ensureJournal(Long companyId, JournalKind kind) {
+        return switch (kind) {
+            case SALES -> ensureSalesJournal(companyId);
+            case MISC -> ensureMiscJournal(companyId);
+            case PURCHASES -> ensure(companyId, kind, AccountingPolicy.PURCHASES_JOURNAL_CODE,
+                    AccountingPolicy.PURCHASES_JOURNAL_NAME);
+            case BANK -> ensure(companyId, kind, AccountingPolicy.BANK_JOURNAL_CODE,
+                    AccountingPolicy.BANK_JOURNAL_NAME);
+            case CASH -> ensure(companyId, kind, AccountingPolicy.CASH_JOURNAL_CODE,
+                    AccountingPolicy.CASH_JOURNAL_NAME);
+        };
+    }
+
+    private Journal ensure(Long companyId, JournalKind kind, String baseCode, String name) {
+        requireCompanyId(companyId);
+        for (Journal journal : journalRepository.findByCompanyIdAndKindOrderByCodeAsc(companyId, kind)) {
+            if (!journal.isRetired()) {
+                return journal;
+            }
+        }
+        String code = baseCode;
+        int suffix = 1;
+        while (journalRepository.findByCompanyIdAndCode(companyId, code).isPresent()) {
+            suffix++;
+            code = baseCode + suffix;
+        }
+        return journalRepository.save(Journal.open(companyId, code, name, kind, timeProvider.now()));
+    }
+
     @Transactional
     public Journal create(JournalCreateRequest request) {
         requireCompanyId(request.companyId());

@@ -1,10 +1,14 @@
 package com.valeerp.store.service.model;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import com.valeerp.sales.SalesPolicy;
+import com.valeerp.treasury.PaymentMethod;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -23,8 +27,9 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "collections")
-public class Collection {
+public class Collection extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -56,7 +61,7 @@ public class Collection {
 
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "payment_method_id", nullable = false)
-    private PaymentMethodConfig paymentMethod;
+    private PaymentMethod paymentMethod;
 
     @Column(name = "reference_number")
     private String referenceNumber;
@@ -69,7 +74,7 @@ public class Collection {
     }
 
     public static Collection confirm(Sale sale, AccountsReceivable ar, Money amount,
-                                     PaymentMethodConfig paymentMethod, String referenceNumber,
+                                     PaymentMethod paymentMethod, String referenceNumber,
                                      LocalDateTime collectionDate) {
         if (sale == null || ar == null) {
             throw new DomainException("El cobro exige venta y CxC");
@@ -152,7 +157,7 @@ public class Collection {
         return currencyCode;
     }
 
-    public PaymentMethodConfig getPaymentMethod() {
+    public PaymentMethod getPaymentMethod() {
         return paymentMethod;
     }
 

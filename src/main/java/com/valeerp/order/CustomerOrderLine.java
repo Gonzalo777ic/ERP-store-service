@@ -1,5 +1,8 @@
 package com.valeerp.order;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.valeerp.kernel.Money;
 import jakarta.persistence.Column;
@@ -14,8 +17,9 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "customer_order_lines")
-public class CustomerOrderLine {
+public class CustomerOrderLine extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

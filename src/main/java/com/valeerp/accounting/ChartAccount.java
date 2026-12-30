@@ -1,5 +1,10 @@
 package com.valeerp.accounting;
 
+import jakarta.persistence.EntityListeners;
+import com.valeerp.kernel.company.CompanyGuard;
+import com.valeerp.kernel.company.CompanyOwned;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.SoftDeletable;
@@ -28,8 +33,10 @@ import java.util.Locale;
  * {@code companyId} es referencia local; no hay Feign a Identidad.
  */
 @Entity
+@EntityListeners(CompanyGuard.class)
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "chart_accounts")
-public class ChartAccount extends SoftDeletable {
+public class ChartAccount extends SoftDeletable implements CompanyOwned {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -51,9 +58,6 @@ public class ChartAccount extends SoftDeletable {
     @Column(name = "allows_posting", nullable = false)
     private boolean allowsPosting;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
-
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parent_id")
     private ChartAccount parent;
@@ -69,7 +73,6 @@ public class ChartAccount extends SoftDeletable {
         ChartAccount account = new ChartAccount();
         account.companyId = requireCompanyId(companyId);
         account.applyIdentity(code, name, accountClass, allowsPosting);
-        account.createdAt = createdAt == null ? Instant.now() : createdAt;
         if (parent != null) {
             account.attachTo(parent);
         }
@@ -134,10 +137,6 @@ public class ChartAccount extends SoftDeletable {
 
     public boolean isAllowsPosting() {
         return allowsPosting;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 
     public ChartAccount getParent() {

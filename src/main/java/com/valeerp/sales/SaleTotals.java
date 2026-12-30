@@ -80,6 +80,30 @@ public final class SaleTotals {
         return new SaleTotals(priced, gross, lineDisc, appliedGlobal, net, tax, base);
     }
 
+    /** Totales ya valuados por un pedido confirmado, conservando su base e impuesto. */
+    static SaleTotals settled(List<PricedLine> lines) {
+        if (lines.isEmpty()) {
+            throw new DomainException("La venta exige al menos una línea valuada");
+        }
+        Money zero = Money.zero(lines.get(0).net().currency());
+        Money gross = zero;
+        Money lineDisc = zero;
+        Money global = zero;
+        Money net = zero;
+        Money tax = zero;
+        Money base = zero;
+        for (PricedLine line : lines) {
+            gross = gross.plus(line.gross());
+            lineDisc = lineDisc.plus(line.promotionDiscount()).plus(line.lineDiscount());
+            global = global.plus(line.globalDiscountShare());
+            net = net.plus(line.net());
+            tax = tax.plus(line.tax());
+            base = base.plus(line.base());
+        }
+        assertInvariant(gross, lineDisc, global, net, tax, base);
+        return new SaleTotals(lines, gross, lineDisc, global, net, tax, base);
+    }
+
     private static void assertInvariant(
             Money gross,
             Money lineDisc,

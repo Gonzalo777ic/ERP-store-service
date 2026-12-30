@@ -1,5 +1,8 @@
 package com.valeerp.sales;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import jakarta.persistence.Column;
@@ -19,8 +22,9 @@ import java.time.Instant;
  * Documento comercial del pedido confirmado. Separado de la factura fiscal (SalesDocument BOLETA/FACTURA).
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "sale_order_documents")
-public class SaleOrderDocument {
+public class SaleOrderDocument extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

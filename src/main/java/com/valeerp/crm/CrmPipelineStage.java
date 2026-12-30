@@ -1,7 +1,9 @@
 package com.valeerp.crm;
 
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -18,8 +20,9 @@ import jakarta.persistence.Table;
  * Etapa configurable del pipeline. Maestro con baja lógica; el UI las consume vía API.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "crm_pipeline_stages")
-public class CrmPipelineStage extends SoftDeletable {
+public class CrmPipelineStage extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -42,6 +45,10 @@ public class CrmPipelineStage extends SoftDeletable {
     @Column(nullable = false, length = 16)
     private StageOutcome outcome;
 
+    /** Porcentaje de cierre esperado. Nulo en etapas creadas antes de existir el pronóstico. */
+    @Column(name = "probability")
+    private Integer probability;
+
     protected CrmPipelineStage() {
     }
 
@@ -58,6 +65,22 @@ public class CrmPipelineStage extends SoftDeletable {
 
     void rename(String code, String name, int sequenceNo, StageOutcome outcome) {
         apply(code, name, sequenceNo, outcome == null ? this.outcome : outcome);
+    }
+
+    void changeProbability(Integer requested) {
+        if (requested != null) {
+            this.probability = CrmPolicy.requireProbability(requested);
+        }
+    }
+
+    public int getProbability() {
+        if (outcome == StageOutcome.WON) {
+            return CrmPolicy.MAX_PROBABILITY;
+        }
+        if (outcome == StageOutcome.LOST) {
+            return CrmPolicy.MIN_PROBABILITY;
+        }
+        return probability == null ? CrmPolicy.DEFAULT_OPEN_STAGE_PROBABILITY : probability;
     }
 
     void changeSequence(int sequenceNo) {

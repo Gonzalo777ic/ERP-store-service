@@ -62,6 +62,10 @@ public class CrmPipelineService {
     @Transactional
     public void retire(Long id) {
         CrmPipeline pipeline = require(id);
+        long open = opportunityRepository.countByPipelineIdAndStatus(id, OpportunityStatus.OPEN);
+        if (open > 0) {
+            throw new DomainException("No se puede dar de baja un pipeline con oportunidades abiertas");
+        }
         pipeline.archive(Actors.currentActor(), timeProvider.now());
         pipelineRepository.save(pipeline);
     }
@@ -73,7 +77,8 @@ public class CrmPipelineService {
                 request.code(),
                 request.name(),
                 request.sequenceNo(),
-                StageOutcome.require(request.outcome())
+                StageOutcome.require(request.outcome()),
+                request.probability()
         );
         pipelineRepository.save(pipeline);
         return stage;
@@ -87,7 +92,8 @@ public class CrmPipelineService {
                 request.code(),
                 request.name(),
                 request.sequenceNo(),
-                StageOutcome.require(request.outcome())
+                StageOutcome.require(request.outcome()),
+                request.probability()
         );
         pipelineRepository.save(pipeline);
         return pipeline.requireActiveStage(stageId);
@@ -131,7 +137,8 @@ public class CrmPipelineService {
                     request.code(),
                     request.name(),
                     request.sequenceNo(),
-                    StageOutcome.require(request.outcome())
+                    StageOutcome.require(request.outcome()),
+                    request.probability()
             );
         }
     }

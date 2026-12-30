@@ -1,5 +1,7 @@
 package com.valeerp.helpdesk;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -36,17 +38,20 @@ public class HelpdeskSlaController {
         return SlaResponse.from(slaService.require(id));
     }
 
+    @RequiresPermission(WritePermission.CONTACTS_HELPDESK_SLA_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public SlaResponse create(@RequestBody SlaCreateRequest request) {
         return SlaResponse.from(slaService.create(request));
     }
 
+    @RequiresPermission(WritePermission.CONTACTS_HELPDESK_SLA_WRITE)
     @PutMapping("/{id}")
     public SlaResponse update(@PathVariable Long id, @RequestBody SlaUpdateRequest request) {
         return SlaResponse.from(slaService.update(id, request));
     }
 
+    @RequiresPermission(WritePermission.CONTACTS_HELPDESK_SLA_UNLINK)
     @PostMapping("/{id}/retire")
     public ResponseEntity<Void> retire(@PathVariable Long id) {
         slaService.retire(id);

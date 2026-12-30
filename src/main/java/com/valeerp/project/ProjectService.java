@@ -5,6 +5,7 @@ import com.valeerp.kernel.Currency;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.DomainExceptionHandler;
 import com.valeerp.kernel.Money;
+import com.valeerp.notification.CommercialNotifications;
 import com.valeerp.kernel.TimeProvider;
 import com.valeerp.partner.PartnerService;
 import org.springframework.data.domain.Page;
@@ -22,16 +23,22 @@ public class ProjectService {
     private final ProjectRepository projectRepository;
     private final PartnerService partnerService;
     private final TimeProvider timeProvider;
+    private final CommercialNotifications notifications;
 
     public ProjectService(ProjectRepository projectRepository,
                           PartnerService partnerService,
-                          TimeProvider timeProvider) {
+                          TimeProvider timeProvider,
+                          CommercialNotifications notifications) {
+        this.notifications = notifications;
         this.projectRepository = projectRepository;
         this.partnerService = partnerService;
         this.timeProvider = timeProvider;
     }
 
     public Page<Project> list(ProjectStatus status, Long partnerId, Pageable pageable) {
+        if (status != null && partnerId != null) {
+            return projectRepository.findByStatusAndPartnerId(status, partnerId, pageable);
+        }
         if (partnerId != null) {
             return projectRepository.findByPartnerId(partnerId, pageable);
         }
@@ -122,16 +129,25 @@ public class ProjectService {
                 request.plannedHours(),
                 timeProvider.now()
         );
-        projectRepository.save(project);
+        projectRepository.saveAndFlush(project);
+        notifyAssignee(project, task, null);
         return task;
     }
 
     @Transactional
     public ProjectTask updateTask(Long projectId, Long taskId, TaskUpdateRequest request) {
         Project project = require(projectId);
+        Long previous = project.requireTask(taskId).getAssigneeUserId();
         project.updateTask(taskId, request.name(), request.description(), request.assigneeUserId(), request.plannedHours());
         projectRepository.save(project);
-        return project.requireTask(taskId);
+        ProjectTask task = project.requireTask(taskId);
+        notifyAssignee(project, task, previous);
+        return task;
+    }
+
+    private void notifyAssignee(Project project, ProjectTask task, Long previous) {
+        notifications.projectTaskAssigned(project.getId(), project.getName(), task.getId(), task.getName(),
+                previous, task.getAssigneeUserId(), timeProvider.now());
     }
 
     @Transactional

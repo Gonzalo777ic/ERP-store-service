@@ -1,5 +1,8 @@
 package com.valeerp.store.service.model;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.valeerp.kernel.DomainException;
@@ -17,8 +20,9 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "sale_return_details")
-public class SaleReturnDetail {
+public class SaleReturnDetail extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

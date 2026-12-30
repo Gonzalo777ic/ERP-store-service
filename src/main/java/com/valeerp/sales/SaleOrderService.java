@@ -1,10 +1,8 @@
 package com.valeerp.sales;
 
-import com.valeerp.crm.CrmOpportunityService;
 import com.valeerp.kernel.Currency;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.DomainExceptionHandler;
-import com.valeerp.kernel.Money;
 import com.valeerp.kernel.TimeProvider;
 import com.valeerp.partner.PartnerService;
 import org.springframework.data.domain.Page;
@@ -22,22 +20,28 @@ public class SaleOrderService {
 
     private final SaleOrderRepository saleOrderRepository;
     private final CatalogPromotionService promotionService;
-    private final TaxRateService taxRateService;
     private final CommissionService commissionService;
     private final PartnerService partnerService;
-    private final CrmOpportunityService opportunityService;
+    private final OpportunityDirectory opportunityService;
     private final TimeProvider timeProvider;
+    private final SaleOrderLineFactory lineFactory;
+    private final SaleApprovalService approvalService;
+    private final SaleOrderSaleFactory saleFactory;
 
     public SaleOrderService(SaleOrderRepository saleOrderRepository,
                             CatalogPromotionService promotionService,
-                            TaxRateService taxRateService,
                             CommissionService commissionService,
                             PartnerService partnerService,
-                            CrmOpportunityService opportunityService,
-                            TimeProvider timeProvider) {
+                            OpportunityDirectory opportunityService,
+                            TimeProvider timeProvider,
+                            SaleOrderLineFactory lineFactory,
+                            SaleApprovalService approvalService,
+                            SaleOrderSaleFactory saleFactory) {
+        this.saleFactory = saleFactory;
+        this.lineFactory = lineFactory;
+        this.approvalService = approvalService;
         this.saleOrderRepository = saleOrderRepository;
         this.promotionService = promotionService;
-        this.taxRateService = taxRateService;
         this.commissionService = commissionService;
         this.partnerService = partnerService;
         this.opportunityService = opportunityService;
@@ -69,7 +73,7 @@ public class SaleOrderService {
     public SaleOrder createQuotation(SaleOrderCreateRequest request) {
         partnerService.require(request.partnerId());
         if (request.opportunityId() != null) {
-            opportunityService.require(request.opportunityId());
+            opportunityService.requireOpportunity(request.opportunityId());
         }
         Instant now = timeProvider.now();
         Instant validUntil = request.validUntil() == null
@@ -85,7 +89,21 @@ public class SaleOrderService {
                 request.notes(),
                 now
         );
+        order.assignFulfillment(request.branchId(), request.warehouseId());
         return saleOrderRepository.save(order);
+    }
+
+    @Transactional
+    public SaleOrder createWithLines(SaleOrderCreateRequest request, Long sellerId,
+                                     java.util.List<SaleOrderLineRequest> lines) {
+        SaleOrder order = createQuotation(request);
+        if (sellerId != null) {
+            order.assignCommercialContext(sellerId, null, null, null);
+        }
+        if (lines != null) {
+            lineFactory.addAll(order, lines.stream().map(SaleOrderService::toSpec).toList());
+        }
+        return saveDraft(order);
     }
 
     @Transactional
@@ -112,45 +130,53 @@ public class SaleOrderService {
                     request.commissionRuleId() != null ? request.commissionRuleId() : order.getCommissionRuleId()
             );
         }
-        return saleOrderRepository.save(order);
+        return saveDraft(order);
     }
 
     @Transactional
     public SaleOrder addLine(Long orderId, SaleOrderLineRequest request) {
         SaleOrder order = require(orderId);
-        // clientSubtotal se ignora deliberadamente
-        Money unitPrice = Money.of(requireUnitPrice(request.unitPrice()), order.getCurrency());
-        PromotionSpec promotion = null;
-        if (request.promotionId() != null) {
-            promotion = promotionService.requireActive(request.promotionId()).toSpec();
-        }
-        Discount lineDiscount = Discount.optional(request.lineDiscountKind(), request.lineDiscountValue());
-        var taxRate = resolveTaxRate(request.taxRateId());
-        order.addLine(
+        // clientSubtotal, unitPrice y productName se ignoran: precio y coste salen del catálogo.
+        lineFactory.add(order, toSpec(request));
+        return saveDraft(order);
+    }
+
+    private static SaleOrderLineFactory.LineSpec toSpec(SaleOrderLineRequest request) {
+        return new SaleOrderLineFactory.LineSpec(
                 request.productId(),
-                request.productName(),
                 requireQuantity(request.quantity()),
-                unitPrice,
-                promotion,
-                lineDiscount,
-                taxRate.getId(),
-                taxRate.rateAsDecimal()
+                request.promotionId(),
+                Discount.optional(request.lineDiscountKind(), request.lineDiscountValue()),
+                request.taxRateId()
         );
-        return saleOrderRepository.save(order);
+    }
+
+    @Transactional
+    public SaleOrder editLine(Long orderId, Long lineId, SaleOrderLineRequest request) {
+        SaleOrder order = require(orderId);
+        SaleOrderLine line = order.requireLine(lineId);
+        order.changeLineQuantity(lineId, requireQuantity(request.quantity()));
+        if (request.promotionId() == null) {
+            order.clearLinePromotion(lineId);
+        } else if (!request.promotionId().equals(line.getPromotionId())) {
+            order.applyPromotionToLine(lineId, promotionService.requireActive(request.promotionId()).toSpec());
+        }
+        order.applyLineDiscount(lineId, Discount.optional(request.lineDiscountKind(), request.lineDiscountValue()));
+        return saveDraft(order);
     }
 
     @Transactional
     public SaleOrder applyLineDiscount(Long orderId, Long lineId, String kind, BigDecimal value) {
         SaleOrder order = require(orderId);
         order.applyLineDiscount(lineId, Discount.optional(kind, value));
-        return saleOrderRepository.save(order);
+        return saveDraft(order);
     }
 
     @Transactional
     public SaleOrder applyGlobalDiscount(Long orderId, String kind, BigDecimal value) {
         SaleOrder order = require(orderId);
         order.applyGlobalDiscount(Discount.optional(kind, value));
-        return saleOrderRepository.save(order);
+        return saveDraft(order);
     }
 
     @Transactional
@@ -161,29 +187,39 @@ public class SaleOrderService {
         }
         CatalogPromotion promotion = promotionService.requireActive(request.promotionId());
         order.applyPromotionToLine(lineId, promotion.toSpec());
-        return saleOrderRepository.save(order);
+        return saveDraft(order);
     }
 
     @Transactional
     public SaleOrder clearPromotion(Long orderId, Long lineId) {
         SaleOrder order = require(orderId);
         order.clearLinePromotion(lineId);
-        return saleOrderRepository.save(order);
+        return saveDraft(order);
     }
 
     @Transactional
     public SaleOrder removeLine(Long orderId, Long lineId) {
         SaleOrder order = require(orderId);
         order.removeLine(lineId);
-        return saleOrderRepository.save(order);
+        return saveDraft(order);
+    }
+
+    /** Guarda el borrador y avisa si requiere aprobación. */
+    @Transactional
+    public SaleOrder saveDraft(SaleOrder order) {
+        SaleOrder saved = saleOrderRepository.save(order);
+        approvalService.requestPending(saved);
+        return saved;
     }
 
     @Transactional
     public SaleOrder confirm(Long orderId) {
         SaleOrder order = require(orderId);
+        approvalService.assertConfirmable(order);
         String nextNumber = nextCommercialDocumentNumber();
         order.confirm(nextNumber, timeProvider.now());
         SaleOrder saved = saleOrderRepository.save(order);
+        saleFactory.issue(saved);
         if (saved.getCommissionRuleId() != null && saved.getSellerId() != null) {
             commissionService.accrueForSaleOrder(
                     saved.getId(),
@@ -241,22 +277,5 @@ public class SaleOrderService {
             throw new DomainException("La cantidad debe ser mayor que cero");
         }
         return quantity;
-    }
-
-    private static BigDecimal requireUnitPrice(BigDecimal unitPrice) {
-        if (unitPrice == null) {
-            throw new DomainException("El precio unitario es obligatorio");
-        }
-        if (unitPrice.signum() < 0) {
-            throw new DomainException("El precio unitario no puede ser negativo");
-        }
-        return unitPrice;
-    }
-
-    private com.valeerp.store.service.model.TaxRate resolveTaxRate(Long taxRateId) {
-        if (taxRateId != null) {
-            return taxRateService.require(taxRateId);
-        }
-        return taxRateService.requireByCatalogCode(SalesPolicy.DEFAULT_TAX_CATALOG_CODE);
     }
 }

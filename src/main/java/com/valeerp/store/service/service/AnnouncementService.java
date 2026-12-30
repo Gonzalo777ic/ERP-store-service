@@ -1,6 +1,7 @@
 package com.valeerp.store.service.service;
 
 import com.valeerp.store.service.model.Announcement;
+import com.valeerp.store.service.model.StoreMasterData;
 import com.valeerp.store.service.repository.AnnouncementRepository;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -44,61 +45,36 @@ public class AnnouncementService {
      * Crea un nuevo anuncio validando la coherencia de las fechas.
      */
     @Transactional
-    public Announcement create(Announcement announcement) {
-        validateDates(announcement.getStartDate(), announcement.getEndDate());
-        return repository.save(announcement);
+    public Announcement create(StoreMasterData.AnnouncementRequest request) {
+        return repository.save(Announcement.publish(request));
     }
 
     /**
      * Actualiza un anuncio existente.
      */
     @Transactional
-    public Announcement update(Long id, Announcement updatedData) {
+    public Announcement update(Long id, StoreMasterData.AnnouncementRequest request) {
         Announcement existing = getById(id);
-
-        validateDates(updatedData.getStartDate(), updatedData.getEndDate());
-
-        existing.setTitle(updatedData.getTitle());
-        existing.setContent(updatedData.getContent());
-        existing.setType(updatedData.getType());
-        existing.setStartDate(updatedData.getStartDate());
-        existing.setEndDate(updatedData.getEndDate());
-        existing.setTargetAudience(updatedData.getTargetAudience());
-
-        existing.setActive(updatedData.isActive());
-
+        existing.revise(request);
         return repository.save(existing);
     }
 
     /**
      * Cambia el estado de activo/inactivo de un anuncio.
-     * Útil para ocultar rápidamente un anuncio sin borrarlo.
      */
     @Transactional
     public Announcement toggleActive(Long id) {
         Announcement announcement = getById(id);
-        announcement.setActive(!announcement.isActive());
+        announcement.toggleActive();
         return repository.save(announcement);
     }
 
-    /**
-     * Elimina físicamente un anuncio.
-     */
+    /** Da de baja el anuncio y conserva su historial. */
     @Transactional
-    public void delete(Long id) {
+    public void retire(Long id) {
         Announcement announcement = repository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("No se puede dar de baja. Anuncio no encontrado con ID: " + id));
         announcement.retire(com.valeerp.kernel.Actors.current(), java.time.Instant.now());
         repository.save(announcement);
     }
-
-
-    private void validateDates(LocalDateTime start, LocalDateTime end) {
-        if (start != null && end != null) {
-            if (start.isAfter(end)) {
-                throw new IllegalArgumentException("La fecha de inicio (startDate) no puede ser posterior a la fecha de fin (endDate).");
-            }
-        }
-    }
-
 }

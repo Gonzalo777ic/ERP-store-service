@@ -82,6 +82,56 @@ class DispatchGuideTest {
     }
 
     @Test
+    void deliveryProofRequiresAssignment() {
+        DispatchGuide guide = draftWithLine();
+        guide.issue("T001", "00000001", ISSUED_AT);
+
+        assertThrows(DomainException.class, () -> guide.recordDeliveryProof(
+                DeliveryOutcome.DELIVERED, "Luis Paz", null, null, ISSUED_AT));
+        assertNull(guide.getDeliveryOutcome());
+    }
+
+    @Test
+    void failedAttemptStaysInHistoryAfterDelivery() {
+        DispatchGuide guide = draftWithLine();
+        guide.issue("T001", "00000001", ISSUED_AT);
+        assign(guide, 4L);
+
+        guide.recordDeliveryProof(DeliveryOutcome.FAILED, null, "Local cerrado",
+                DeliveryFailureReason.RECIPIENT_ABSENT, ISSUED_AT);
+        assertEquals(DeliveryOutcome.FAILED, guide.getDeliveryOutcome());
+        assertTrue(guide.canRecordDeliveryProof());
+
+        DeliveryProof proof = guide.recordDeliveryProof(
+                DeliveryOutcome.DELIVERED, " Luis Paz ", "Conforme", null, ISSUED_AT);
+
+        assertEquals("Luis Paz", proof.getReceiverName());
+        assertEquals("DRV-14", proof.getCarrierCode());
+        assertEquals(DeliveryOutcome.DELIVERED, guide.getDeliveryOutcome());
+        assertEquals(2, guide.getDeliveryProofs().size());
+        assertThrows(DomainException.class, () -> guide.recordDeliveryProof(
+                DeliveryOutcome.DELIVERED, "Luis Paz", null, null, ISSUED_AT));
+        assertThrows(DomainException.class, () -> assign(guide, 8L));
+    }
+
+    @Test
+    void deliveryProofValidatesFieldsByOutcome() {
+        DispatchGuide guide = draftWithLine();
+        guide.issue("T001", "00000001", ISSUED_AT);
+        assign(guide, 4L);
+
+        assertThrows(DomainException.class, () -> guide.recordDeliveryProof(
+                DeliveryOutcome.DELIVERED, " ", null, null, ISSUED_AT));
+        assertThrows(DomainException.class, () -> guide.recordDeliveryProof(
+                DeliveryOutcome.DELIVERED, "Luis Paz", null, DeliveryFailureReason.REFUSED, ISSUED_AT));
+        assertThrows(DomainException.class, () -> guide.recordDeliveryProof(
+                DeliveryOutcome.FAILED, null, null, null, ISSUED_AT));
+        assertThrows(DomainException.class, () -> guide.recordDeliveryProof(
+                DeliveryOutcome.FAILED, null, null, DeliveryFailureReason.OTHER, ISSUED_AT));
+        assertTrue(guide.getDeliveryProofs().isEmpty());
+    }
+
+    @Test
     void lineQuantityMustBePositive() {
         DispatchGuide guide = draft();
 

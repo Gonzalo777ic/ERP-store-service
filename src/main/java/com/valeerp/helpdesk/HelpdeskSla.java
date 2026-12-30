@@ -1,8 +1,10 @@
 package com.valeerp.helpdesk;
 
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.DomainException;
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -17,8 +19,9 @@ import java.util.Locale;
  * Política SLA configurable. Maestro con soft-delete.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "helpdesk_slas")
-public class HelpdeskSla extends SoftDeletable {
+public class HelpdeskSla extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -39,9 +42,6 @@ public class HelpdeskSla extends SoftDeletable {
     @Column(name = "resolution_hours", nullable = false)
     private int resolutionHours;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
-
     protected HelpdeskSla() {
     }
 
@@ -50,7 +50,6 @@ public class HelpdeskSla extends SoftDeletable {
         HelpdeskSla sla = new HelpdeskSla();
         sla.applyIdentity(code, name, description);
         sla.applyTargets(responseHours, resolutionHours);
-        sla.createdAt = createdAt;
         return sla;
     }
 
@@ -86,10 +85,6 @@ public class HelpdeskSla extends SoftDeletable {
 
     public int getResolutionHours() {
         return resolutionHours;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 
     private void applyIdentity(String code, String name, String description) {

@@ -1,5 +1,8 @@
 package com.valeerp.store.service.model;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
@@ -23,8 +26,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "installments")
-public class Installment {
+public class Installment extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -112,6 +116,20 @@ public class Installment {
         return remaining;
     }
 
+    /** Deshace la imputación de un cobro anulado, primero sobre el capital y luego sobre la mora. */
+    Money reversePayment(Money amount) {
+        Money remaining = amount;
+        Money fromCapital = remaining.cappedAt(paid());
+        this.paidAmount = paid().minus(fromCapital).amount();
+        remaining = remaining.minus(fromCapital);
+        Money penaltyPaid = Money.of(paidPenalty == null ? BigDecimal.ZERO : paidPenalty, currency());
+        Money fromPenalty = remaining.cappedAt(penaltyPaid);
+        this.paidPenalty = penaltyPaid.minus(fromPenalty).amount();
+        remaining = remaining.minus(fromPenalty);
+        refreshStatus();
+        return remaining;
+    }
+
     public Money reduceExpected(Money amount) {
         if (amount == null || !amount.isPositive()) {
             return amount == null ? Money.zero(currency()) : amount;
@@ -157,7 +175,7 @@ public class Installment {
         }
         BigDecimal capitalPending = pendingAmount().amount();
         BigDecimal penalty = capitalPending
-                .multiply(BigDecimal.valueOf(PenaltyPolicy.monthlyRate()))
+                .multiply(PenaltyPolicy.monthlyRate())
                 .multiply(BigDecimal.valueOf(daysLate))
                 .divide(BigDecimal.valueOf(30), Money.SCALE, RoundingMode.HALF_UP);
         return Money.of(penalty, currency());

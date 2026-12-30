@@ -1,19 +1,16 @@
 package com.valeerp.store.service.model;
 
-import com.valeerp.kernel.SoftDeletable;
+import lombok.Getter;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import jakarta.persistence.*;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-import lombok.AllArgsConstructor;
 
 @Entity
-@Table(name = "promotion_targets", uniqueConstraints = {
-        @UniqueConstraint(columnNames = {"promotion_id", "target_type", "target_id"})
-})
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class PromotionTarget extends SoftDeletable {
+@Filter(name = CompanyContext.FILTER)
+@Table(name = "promotion_targets")
+@Getter
+public class PromotionTarget extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -24,4 +21,15 @@ public class PromotionTarget extends SoftDeletable {
     private String targetType;
     @Column(name = "target_id", nullable = false)
     private Long targetId;
+
+    protected PromotionTarget() {
+    }
+
+    public static PromotionTarget of(Long promotionId, String targetType, Long targetId) {
+        PromotionTarget target = new PromotionTarget();
+        target.promotionId = promotionId;
+        target.targetType = targetType;
+        target.targetId = targetId;
+        return target;
+    }
 }

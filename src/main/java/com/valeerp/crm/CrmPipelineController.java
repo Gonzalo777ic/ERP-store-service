@@ -1,5 +1,7 @@
 package com.valeerp.crm;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -44,17 +46,20 @@ public class CrmPipelineController {
         return pipelineService.board(id);
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_PIPELINE_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PipelineResponse create(@RequestBody PipelineCreateRequest request) {
         return PipelineResponse.from(pipelineService.create(request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_PIPELINE_WRITE)
     @PutMapping("/{id}")
     public PipelineResponse update(@PathVariable Long id, @RequestBody PipelineUpdateRequest request) {
         return PipelineResponse.from(pipelineService.update(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_PIPELINE_UNLINK)
     @PostMapping("/{id}/retire")
     public ResponseEntity<Void> retire(@PathVariable Long id) {
         pipelineService.retire(id);
@@ -66,12 +71,14 @@ public class CrmPipelineController {
         return pipelineService.require(id).activeStages().stream().map(StageResponse::from).toList();
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_PIPELINE_WRITE)
     @PostMapping("/{id}/stages")
     @ResponseStatus(HttpStatus.CREATED)
     public StageResponse addStage(@PathVariable Long id, @RequestBody StageCreateRequest request) {
         return StageResponse.from(pipelineService.addStage(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_PIPELINE_WRITE)
     @PutMapping("/{id}/stages/{stageId}")
     public StageResponse updateStage(@PathVariable Long id,
                                      @PathVariable Long stageId,
@@ -79,6 +86,7 @@ public class CrmPipelineController {
         return StageResponse.from(pipelineService.updateStage(id, stageId, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_PIPELINE_WRITE)
     @PostMapping("/{id}/stages/{stageId}/retire")
     public ResponseEntity<Void> retireStage(@PathVariable Long id, @PathVariable Long stageId) {
         pipelineService.retireStage(id, stageId);

@@ -1,5 +1,8 @@
 package com.valeerp.store.complaint;
 
+import com.valeerp.kernel.access.PublicEndpoint;
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -28,6 +31,7 @@ public class ComplaintController {
         return book.catalog();
     }
 
+    @PublicEndpoint
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ComplaintSheetView file(@AuthenticationPrincipal Jwt jwt, @RequestBody ComplaintCommands.File command) {
@@ -44,16 +48,19 @@ public class ComplaintController {
         return book.get(id);
     }
 
+    @RequiresPermission(WritePermission.STORE_COMPLAINT_WRITE)
     @PostMapping("/{id}/" + ComplaintAction.ATTENTION_PATH)
     public ComplaintSheetView startAttention(@PathVariable Long id) {
         return book.startAttention(id);
     }
 
+    @RequiresPermission(WritePermission.STORE_COMPLAINT_WRITE)
     @PostMapping("/{id}/" + ComplaintAction.RESOLUTION_PATH)
     public ComplaintSheetView attend(@PathVariable Long id, @RequestBody ComplaintCommands.Response command) {
         return book.attend(id, command);
     }
 
+    @RequiresPermission(WritePermission.STORE_COMPLAINT_WRITE)
     @PostMapping("/{id}/" + ComplaintAction.CANCELLATION_PATH)
     public ComplaintSheetView cancel(@PathVariable Long id, @RequestBody ComplaintCommands.Cancellation command) {
         return book.cancel(id, command);

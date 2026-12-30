@@ -1,5 +1,7 @@
 package com.valeerp.store.service.controller;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.store.service.model.SaleReturnType;
 import com.valeerp.store.service.service.SaleReturnService;
 import com.valeerp.sales.SaleReturnResponse;
@@ -33,6 +35,7 @@ public class SaleReturnController {
     public record ReturnRequest(Long saleId, String reason, SaleReturnType type, List<ReturnItemRequest> items) {
     }
 
+    @RequiresPermission(WritePermission.SALES_RETURN_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public SaleReturnResponse createDraft(@RequestBody ReturnRequest request) {
@@ -42,16 +45,19 @@ public class SaleReturnController {
                 request.saleId(), request.reason(), request.type(), itemsMap));
     }
 
+    @RequiresPermission(WritePermission.SALES_RETURN_WRITE)
     @PostMapping("/{id}/confirm")
     public SaleReturnResponse confirmReturn(@PathVariable Long id) {
         return SaleReturnResponse.from(saleReturnService.confirmReturn(id));
     }
 
+    @RequiresPermission(WritePermission.SALES_RETURN_WRITE)
     @PostMapping("/{id}/reverse")
     public SaleReturnResponse reverse(@PathVariable Long id) {
         return SaleReturnResponse.from(saleReturnService.reverseConfirmed(id));
     }
 
+    @RequiresPermission(WritePermission.SALES_RETURN_WRITE)
     @PostMapping("/{id}/cancel")
     public SaleReturnResponse cancelDraft(@PathVariable Long id) {
         return SaleReturnResponse.from(saleReturnService.cancelDraft(id));

@@ -1,5 +1,6 @@
 package com.valeerp.crm;
 
+import com.valeerp.sales.OpportunityDirectory;
 import com.valeerp.kernel.Currency;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.DomainExceptionHandler;
@@ -15,7 +16,7 @@ import java.math.BigDecimal;
 import java.util.Locale;
 
 @Service
-public class CrmOpportunityService {
+public class CrmOpportunityService implements OpportunityDirectory {
 
     private final CrmOpportunityRepository opportunityRepository;
     private final CrmPipelineService pipelineService;
@@ -50,6 +51,11 @@ public class CrmOpportunityService {
             return opportunityRepository.findByStatus(status, pageable);
         }
         return opportunityRepository.findAll(pageable);
+    }
+
+    @Override
+    public void requireOpportunity(Long opportunityId) {
+        require(opportunityId);
     }
 
     public CrmOpportunity require(Long id) {

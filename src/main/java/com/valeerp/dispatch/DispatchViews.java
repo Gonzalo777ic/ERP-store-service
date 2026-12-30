@@ -17,7 +17,8 @@ public final class DispatchViews {
             String phone,
             BigDecimal latitude,
             BigDecimal longitude,
-            Instant lastFixAt
+            Instant lastFixAt,
+            java.time.Instant createdAt, String createdBy, java.time.Instant updatedAt, String updatedBy
     ) {
         public static CarrierView from(Carrier carrier) {
             GeoPoint fix = carrier.getLastFix();
@@ -29,7 +30,8 @@ public final class DispatchViews {
                     carrier.getPhone(),
                     fix == null ? null : fix.latitude(),
                     fix == null ? null : fix.longitude(),
-                    carrier.getLastFixAt()
+                    carrier.getLastFixAt(),
+                    carrier.getCreatedAt(), carrier.getCreatedBy(), carrier.getUpdatedAt(), carrier.getUpdatedBy()
             );
         }
     }

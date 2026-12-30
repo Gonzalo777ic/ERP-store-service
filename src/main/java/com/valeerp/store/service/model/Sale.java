@@ -1,8 +1,16 @@
 package com.valeerp.store.service.model;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
-import lombok.*;
+import com.valeerp.kernel.DomainException;
+import com.valeerp.kernel.OptimisticVersion;
+import com.valeerp.sales.PricedLine;
+import com.valeerp.sales.RegisterSale;
+import com.valeerp.sales.SaleTotals;
+import lombok.Getter;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -10,16 +18,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "sales")
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
-public class Sale {
+@Getter
+public class Sale extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Version
+    @Column(name = OptimisticVersion.COLUMN, nullable = false, columnDefinition = OptimisticVersion.DEFINITION)
+    private long version;
 
     @Column(name = "client_id")
     private Long clientId;
@@ -49,15 +59,12 @@ public class Sale {
     private java.math.BigDecimal totalDiscount;
 
     @Column(name = "global_discount", nullable = false)
-    @Builder.Default
     private java.math.BigDecimal globalDiscount = java.math.BigDecimal.ZERO;
 
     @Column(name = "tax_amount", nullable = false)
-    @Builder.Default
     private java.math.BigDecimal taxAmount = java.math.BigDecimal.ZERO;
 
     @Column(name = "base_amount", nullable = false)
-    @Builder.Default
     private java.math.BigDecimal baseAmount = java.math.BigDecimal.ZERO;
 
     @Column(name = "sales_team_id")
@@ -71,15 +78,10 @@ public class Sale {
 
     @OneToMany(mappedBy = "sale", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     @JsonIgnoreProperties("sale")
-    @Builder.Default
-    @ToString.Exclude
-    @EqualsAndHashCode.Exclude
     private List<SaleDetail> details = new ArrayList<>();
 
     @OneToOne(mappedBy = "sale", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     @JsonIgnoreProperties("sale")
-    @ToString.Exclude
-    @EqualsAndHashCode.Exclude
     private AccountsReceivable accountsReceivable;
 
     @Column(name = "due_date", nullable = false)
@@ -91,9 +93,6 @@ public class Sale {
 
     @OneToMany(mappedBy = "sale", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     @JsonIgnoreProperties("sale")
-    @ToString.Exclude
-    @EqualsAndHashCode.Exclude
-    @Builder.Default
     private List<SalesDocument> documents = new ArrayList<>();
 
     @OneToMany(mappedBy = "sale", fetch = FetchType.LAZY)
@@ -102,6 +101,54 @@ public class Sale {
     @JsonIgnoreProperties({"sale", "hibernateLazyInitializer", "handler"})
     private List<SaleReturn> returns = new ArrayList<>();
 
+
+    protected Sale() {
+    }
+
+    public static Sale issue(RegisterSale request, SaleTypeEnum type, PaymentConditionEnum condition,
+                             SaleTotals totals, LocalDateTime dueDate) {
+        Sale sale = new Sale();
+        sale.clientId = request.clientId();
+        sale.sellerId = request.sellerId();
+        sale.saleDate = request.saleDate();
+        sale.type = type;
+        sale.paymentCondition = condition;
+        sale.status = SaleStatus.EMITIDA;
+        sale.totalAmount = totals.net().amount();
+        sale.totalDiscount = totals.totalDiscount().amount();
+        sale.globalDiscount = totals.globalDiscount().amount();
+        sale.taxAmount = totals.tax().amount();
+        sale.baseAmount = totals.base().amount();
+        sale.salesTeamId = request.salesTeamId();
+        sale.territoryId = request.territoryId();
+        sale.commissionRuleId = request.commissionRuleId();
+        sale.dueDate = dueDate;
+        sale.creditDays = request.creditDays();
+        return sale;
+    }
+
+    public SaleDetail addDetail(RegisterSale.Line line, PricedLine priced) {
+        if (status == SaleStatus.CANCELADA) {
+            throw new DomainException("No se pueden agregar líneas a una venta cancelada");
+        }
+        SaleDetail detail = SaleDetail.of(this, line, priced);
+        details.add(detail);
+        return detail;
+    }
+
+    public void attachReceivable(AccountsReceivable receivable) {
+        if (accountsReceivable != null) {
+            throw new DomainException("La venta ya tiene una cuenta por cobrar");
+        }
+        this.accountsReceivable = receivable;
+    }
+
+    public void cancel() {
+        if (status == SaleStatus.CANCELADA) {
+            throw new DomainException("La venta ya está cancelada");
+        }
+        status = SaleStatus.CANCELADA;
+    }
 
     public java.math.BigDecimal getPaidAmount() {
         return accountsReceivable != null

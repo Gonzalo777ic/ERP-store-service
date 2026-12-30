@@ -6,7 +6,8 @@ public record StageResponse(
         String code,
         String name,
         int sequenceNo,
-        String outcome
+        String outcome,
+        int probability
 ) {
 
     public static StageResponse from(CrmPipelineStage stage) {
@@ -16,7 +17,8 @@ public record StageResponse(
                 stage.getCode(),
                 stage.getName(),
                 stage.getSequenceNo(),
-                stage.getOutcome().name()
+                stage.getOutcome().name(),
+                stage.getProbability()
         );
     }
 }

@@ -1,5 +1,7 @@
 package com.valeerp.pos;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -30,8 +32,9 @@ public class PosReturnController {
     @GetMapping
     public PageResponse<PosReturnResponse> list(
             @RequestParam(required = false) Long ticketId,
+            @RequestParam(required = false) Long posConfigId,
             @PageableDefault(size = DEFAULT_PAGE_SIZE) Pageable pageable) {
-        return PageResponse.from(returnService.list(ticketId, pageable).map(PosReturnResponse::from));
+        return PageResponse.from(returnService.list(ticketId, posConfigId, pageable).map(PosReturnResponse::from));
     }
 
     @GetMapping("/by-ticket/{ticketId}")
@@ -44,17 +47,20 @@ public class PosReturnController {
         return PosReturnResponse.from(returnService.require(id));
     }
 
+    @RequiresPermission(WritePermission.POS_RETURN_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PosReturnResponse create(@RequestBody PosReturnCreateRequest request) {
         return PosReturnResponse.from(returnService.createDraft(request));
     }
 
+    @RequiresPermission(WritePermission.POS_RETURN_WRITE)
     @PostMapping("/{id}/confirm")
     public PosReturnResponse confirm(@PathVariable Long id) {
         return PosReturnResponse.from(returnService.confirm(id));
     }
 
+    @RequiresPermission(WritePermission.POS_RETURN_WRITE)
     @PostMapping("/{id}/cancel")
     public PosReturnResponse cancel(@PathVariable Long id) {
         return PosReturnResponse.from(returnService.cancel(id));

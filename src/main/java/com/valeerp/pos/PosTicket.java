@@ -1,5 +1,11 @@
 package com.valeerp.pos;
 
+import com.valeerp.kernel.DomainEntity;
+import jakarta.persistence.EntityListeners;
+import com.valeerp.kernel.company.CompanyGuard;
+import com.valeerp.kernel.company.CompanyOwned;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import jakarta.persistence.CascadeType;
@@ -24,8 +30,10 @@ import java.util.List;
  * Anulación/devolución vía documentos de reverso — sin delete físico.
  */
 @Entity
+@EntityListeners(CompanyGuard.class)
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "pos_tickets")
-public class PosTicket {
+public class PosTicket extends DomainEntity implements CompanyOwned {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -1,6 +1,6 @@
 package com.valeerp.order;
 
-import com.valeerp.store.service.service.SaleService;
+import com.valeerp.sales.SaleRegistrar;
 import com.valeerp.customer.Customer;
 import com.valeerp.customer.CustomerService;
 import com.valeerp.kernel.DomainException;
@@ -20,7 +20,7 @@ public class CustomerOrderService {
     private final CustomerOrderRepository orderRepository;
     private final CustomerService customerService;
     private final CatalogClient catalogClient;
-    private final SaleService saleService;
+    private final SaleRegistrar saleService;
     private final String currency;
     private final Long storeSellerId;
     private final String defaultTaxName;
@@ -28,7 +28,7 @@ public class CustomerOrderService {
     public CustomerOrderService(CustomerOrderRepository orderRepository,
                                 CustomerService customerService,
                                 CatalogClient catalogClient,
-                                SaleService saleService,
+                                SaleRegistrar saleService,
                                 @Value("${valeerp.currency}") String currency,
                                 @Value("${valeerp.orders.store-seller-id}") Long storeSellerId,
                                 @Value("${valeerp.orders.default-tax-name}") String defaultTaxName) {
@@ -59,7 +59,7 @@ public class CustomerOrderService {
         }
         order.confirm();
         CustomerOrder saved = orderRepository.save(order);
-        saleService.createSale(new RegisterSale(
+        saleService.register(new RegisterSale(
                 customer.getId(),
                 LocalDateTime.now(),
                 null,

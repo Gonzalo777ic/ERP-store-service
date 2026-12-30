@@ -8,7 +8,9 @@ public record CustomerResponse(
         String documentType,
         String documentNumber,
         String phone,
-        String address
+        String address,
+        Long partnerId,
+        java.time.Instant createdAt, String createdBy, java.time.Instant updatedAt, String updatedBy
 ) {
 
     public static CustomerResponse from(Customer customer) {
@@ -20,7 +22,9 @@ public record CustomerResponse(
                 customer.getDocumentType(),
                 customer.getDocumentNumber(),
                 customer.getPhone(),
-                customer.getAddress()
+                customer.getAddress(),
+                customer.getPartnerId(),
+                customer.getCreatedAt(), customer.getCreatedBy(), customer.getUpdatedAt(), customer.getUpdatedBy()
         );
     }
 }

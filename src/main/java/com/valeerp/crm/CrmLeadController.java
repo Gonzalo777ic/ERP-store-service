@@ -1,5 +1,7 @@
 package com.valeerp.crm;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -44,33 +46,39 @@ public class CrmLeadController {
         return LeadResponse.from(leadService.require(id));
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public LeadResponse create(@RequestBody LeadCreateRequest request) {
         return LeadResponse.from(leadService.create(request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_WRITE)
     @PutMapping("/{id}")
     public LeadResponse update(@PathVariable Long id, @RequestBody LeadUpdateRequest request) {
         return LeadResponse.from(leadService.update(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_WRITE)
     @PostMapping("/{id}/qualify")
     public LeadResponse qualify(@PathVariable Long id) {
         return LeadResponse.from(leadService.qualify(id));
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_WRITE)
     @PostMapping("/{id}/disqualify")
     public LeadResponse disqualify(@PathVariable Long id, @RequestBody LeadDisqualifyRequest request) {
         return LeadResponse.from(leadService.disqualify(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_WRITE)
     @PostMapping("/{id}/convert")
     @ResponseStatus(HttpStatus.CREATED)
     public OpportunityResponse convert(@PathVariable Long id, @RequestBody LeadConvertRequest request) {
         return OpportunityResponse.from(leadService.convert(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_UNLINK)
     @PostMapping("/{id}/retire")
     public ResponseEntity<Void> retire(@PathVariable Long id) {
         leadService.retire(id);

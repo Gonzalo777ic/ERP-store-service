@@ -1,5 +1,6 @@
 package com.valeerp.dispatch;
 
+import com.valeerp.kernel.access.SelfServiceEndpoint;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,16 +32,19 @@ public class CarrierRouteController {
         return inbox.inbox(jwt.getSubject());
     }
 
+    @SelfServiceEndpoint
     @PostMapping("/routes/{id:\\d+}/start")
     public DispatchViews.RouteView start(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
         return inbox.start(id, jwt.getSubject());
     }
 
+    @SelfServiceEndpoint
     @PostMapping("/routes/{id:\\d+}/deliver")
     public DispatchViews.RouteView deliver(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
         return inbox.deliver(id, jwt.getSubject());
     }
 
+    @SelfServiceEndpoint
     @PostMapping("/routes/{id:\\d+}/locations")
     public DispatchViews.RouteView recordLocation(@PathVariable Long id,
                                                   @RequestBody LocationFix request,

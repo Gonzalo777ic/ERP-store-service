@@ -1,7 +1,9 @@
 package com.valeerp.partner;
 
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -15,8 +17,9 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "partner_addresses")
-public class PartnerAddress extends SoftDeletable {
+public class PartnerAddress extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -30,7 +33,7 @@ public class PartnerAddress extends SoftDeletable {
     @Column(name = "kind", nullable = false, length = 32)
     private AddressKind kind;
 
-    @Column(nullable = false, length = 240)
+    @Column(nullable = false, length = PartnerCustomerPolicy.ADDRESS_LENGTH)
     private String line;
 
     @Column(length = 120)
@@ -66,6 +69,13 @@ public class PartnerAddress extends SoftDeletable {
         address.country = blankToNull(country);
         address.primaryAddress = primary;
         return address;
+    }
+
+    void changeLine(String line) {
+        if (line == null || line.isBlank()) {
+            throw new DomainException("La dirección exige una línea");
+        }
+        this.line = line.trim();
     }
 
     void markPrimary(boolean primary) {

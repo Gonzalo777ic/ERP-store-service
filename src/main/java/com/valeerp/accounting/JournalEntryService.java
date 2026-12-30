@@ -23,11 +23,14 @@ public class JournalEntryService {
     private final JournalService journalService;
     private final PeriodLockService periodLockService;
     private final TimeProvider timeProvider;
+    private final CostCenterAllocator costCenterAllocator;
 
     public JournalEntryService(JournalEntryRepository journalEntryRepository,
                                JournalService journalService,
                                PeriodLockService periodLockService,
-                               TimeProvider timeProvider) {
+                               TimeProvider timeProvider,
+                               CostCenterAllocator costCenterAllocator) {
+        this.costCenterAllocator = costCenterAllocator;
         this.journalEntryRepository = journalEntryRepository;
         this.journalService = journalService;
         this.periodLockService = periodLockService;
@@ -59,6 +62,9 @@ public class JournalEntryService {
         if (!journal.getCompanyId().equals(request.companyId())) {
             throw new DomainException("El diario no pertenece a la compañía del asiento");
         }
+        if (journal.isRetired()) {
+            throw new DomainException("El diario fue dado de baja");
+        }
         String currency = resolveCurrency(request.currencyCode());
         JournalEntry entry = JournalEntry.draft(
                 request.companyId(),
@@ -68,6 +74,7 @@ public class JournalEntryService {
                 request.referenceDocument(),
                 currency
         );
+        periodLockService.assertJournalsOpen(entry.getCompanyId(), entry.getEntryDate());
         appendLines(entry, request.lines(), currency);
         return journalEntryRepository.save(entry);
     }
@@ -89,9 +96,21 @@ public class JournalEntryService {
         return journalEntryRepository.save(draft);
     }
 
+    /** Publica un asiento automático identificado por su documento de origen. */
+    @Transactional
+    public JournalEntry postFromSource(String sourceKey, JournalEntryDraftRequest request) {
+        JournalEntry draft = createDraft(request);
+        draft.markSource(sourceKey);
+        draft.post(date -> periodLockService.assertJournalsOpen(draft.getCompanyId(), date), timeProvider.now());
+        return journalEntryRepository.save(draft);
+    }
+
     @Transactional
     public JournalEntry voidPosted(Long id, LocalDate reversalDate) {
         JournalEntry entry = require(id);
+        if (reversalDate != null && reversalDate.isBefore(entry.getEntryDate())) {
+            throw new DomainException("El contra-asiento no puede ser anterior al asiento original");
+        }
         JournalEntry reversal = entry.voidPosted(
                 date -> periodLockService.assertJournalsOpen(entry.getCompanyId(), date),
                 Actors.currentActor(),
@@ -108,7 +127,7 @@ public class JournalEntryService {
         if (lines == null || lines.isEmpty()) {
             throw new DomainException("El asiento requiere al menos una línea");
         }
-        for (JournalEntryLineDraft line : lines) {
+        for (JournalEntryLineDraft line : costCenterAllocator.allocate(entry.getCompanyId(), currency, lines)) {
             Money debit = Money.of(line.debit() == null ? java.math.BigDecimal.ZERO : line.debit(), currency);
             Money credit = Money.of(line.credit() == null ? java.math.BigDecimal.ZERO : line.credit(), currency);
             entry.addLine(
@@ -117,7 +136,8 @@ public class JournalEntryService {
                     AccountClass.require(line.accountClass()),
                     debit,
                     credit,
-                    line.memo()
+                    line.memo(),
+                    line.costCenterId()
             );
         }
     }

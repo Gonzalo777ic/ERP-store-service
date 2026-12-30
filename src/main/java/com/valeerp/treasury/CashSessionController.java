@@ -1,5 +1,7 @@
 package com.valeerp.treasury;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -28,22 +30,28 @@ public class CashSessionController {
             @RequestParam Long cashRegisterId,
             @PageableDefault(size = TreasuryPolicy.DEFAULT_PAGE_SIZE) Pageable pageable) {
         return PageResponse.from(
-                cashSessionService.listByRegister(cashRegisterId, pageable).map(CashSessionResponse::from));
+                cashSessionService.listByRegister(cashRegisterId, pageable).map(this::toResponse));
     }
 
     @GetMapping("/{id}")
     public CashSessionResponse get(@PathVariable Long id) {
-        return CashSessionResponse.from(cashSessionService.require(id));
+        return toResponse(cashSessionService.require(id));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_CASH_SESSION_CREATE)
     @PostMapping("/open")
     @ResponseStatus(HttpStatus.CREATED)
     public CashSessionResponse open(@RequestBody CashSessionOpenRequest request) {
-        return CashSessionResponse.from(cashSessionService.open(request));
+        return toResponse(cashSessionService.open(request));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_CASH_SESSION_WRITE)
     @PostMapping("/{id}/close")
     public CashSessionResponse close(@PathVariable Long id, @RequestBody CashSessionCloseRequest request) {
-        return CashSessionResponse.from(cashSessionService.close(id, request));
+        return toResponse(cashSessionService.close(id, request));
+    }
+
+    private CashSessionResponse toResponse(CashSession session) {
+        return CashSessionResponse.from(session, cashSessionService.balanceOf(session));
     }
 }

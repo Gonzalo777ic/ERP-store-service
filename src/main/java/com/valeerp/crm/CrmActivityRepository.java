@@ -15,4 +15,6 @@ public interface CrmActivityRepository extends JpaRepository<CrmActivity, Long> 
     Page<CrmActivity> findByOpportunityIdAndStatus(Long opportunityId, ActivityStatus status, Pageable pageable);
 
     Page<CrmActivity> findByStatus(ActivityStatus status, Pageable pageable);
+
+    List<CrmActivity> findByStatus(ActivityStatus status);
 }

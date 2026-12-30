@@ -5,6 +5,8 @@ import java.time.Instant;
 public record ActivityUpdateRequest(
         String subject,
         String notes,
-        Instant dueAt
+        Instant dueAt,
+        Instant reminderAt,
+        Long assigneeUserId
 ) {
 }

@@ -9,7 +9,8 @@ public record JournalResponse(
         String name,
         String kind,
         Long defaultAccountId,
-        Instant createdAt
+        Instant createdAt,
+        String createdBy, java.time.Instant updatedAt, String updatedBy
 ) {
 
     public static JournalResponse from(Journal journal) {
@@ -20,7 +21,8 @@ public record JournalResponse(
                 journal.getName(),
                 journal.getKind().name(),
                 journal.getDefaultAccountId(),
-                journal.getCreatedAt()
+                journal.getCreatedAt(),
+                journal.getCreatedBy(), journal.getUpdatedAt(), journal.getUpdatedBy()
         );
     }
 }

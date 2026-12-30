@@ -1,5 +1,7 @@
 package com.valeerp.sales;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -25,9 +27,11 @@ public class SaleOrderController {
     private static final int DEFAULT_PAGE_SIZE = 20;
 
     private final SaleOrderService saleOrderService;
+    private final QuotationExpiryJob expiryJob;
 
-    public SaleOrderController(SaleOrderService saleOrderService) {
+    public SaleOrderController(SaleOrderService saleOrderService, QuotationExpiryJob expiryJob) {
         this.saleOrderService = saleOrderService;
+        this.expiryJob = expiryJob;
     }
 
     @GetMapping("/invoicing-policies")
@@ -43,6 +47,7 @@ public class SaleOrderController {
             @RequestParam(required = false) Long opportunityId,
             @RequestParam(required = false) String status,
             @PageableDefault(size = DEFAULT_PAGE_SIZE) Pageable pageable) {
+        expiryJob.expireDueQuotations();
         SaleOrderStatus parsed = SaleOrderService.parseStatus(status);
         return PageResponse.from(
                 saleOrderService.list(partnerId, opportunityId, parsed, pageable).map(SaleOrderResponse::from)
@@ -51,26 +56,31 @@ public class SaleOrderController {
 
     @GetMapping("/{id}")
     public SaleOrderResponse get(@PathVariable Long id) {
+        expiryJob.expireDueQuotations();
         return SaleOrderResponse.from(saleOrderService.require(id));
     }
 
+    @RequiresPermission(WritePermission.SALES_ORDER_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public SaleOrderResponse create(@RequestBody SaleOrderCreateRequest request) {
         return SaleOrderResponse.from(saleOrderService.createQuotation(request));
     }
 
+    @RequiresPermission(WritePermission.SALES_ORDER_WRITE)
     @PutMapping("/{id}")
     public SaleOrderResponse update(@PathVariable Long id, @RequestBody SaleOrderUpdateRequest request) {
         return SaleOrderResponse.from(saleOrderService.updateDraft(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_ORDER_WRITE)
     @PostMapping("/{id}/lines")
     @ResponseStatus(HttpStatus.CREATED)
     public SaleOrderResponse addLine(@PathVariable Long id, @RequestBody SaleOrderLineRequest request) {
         return SaleOrderResponse.from(saleOrderService.addLine(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_ORDER_WRITE)
     @PostMapping("/{id}/lines/{lineId}/promotions")
     public SaleOrderResponse applyPromotion(@PathVariable Long id,
                                             @PathVariable Long lineId,
@@ -78,11 +88,13 @@ public class SaleOrderController {
         return SaleOrderResponse.from(saleOrderService.applyPromotion(id, lineId, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_ORDER_WRITE)
     @PostMapping("/{id}/lines/{lineId}/promotions/clear")
     public SaleOrderResponse clearPromotion(@PathVariable Long id, @PathVariable Long lineId) {
         return SaleOrderResponse.from(saleOrderService.clearPromotion(id, lineId));
     }
 
+    @RequiresPermission(WritePermission.SALES_ORDER_WRITE)
     @PostMapping("/{id}/lines/{lineId}/discount")
     public SaleOrderResponse applyLineDiscount(@PathVariable Long id,
                                                @PathVariable Long lineId,
@@ -91,26 +103,31 @@ public class SaleOrderController {
                 id, lineId, request.kind(), request.value()));
     }
 
+    @RequiresPermission(WritePermission.SALES_ORDER_WRITE)
     @PostMapping("/{id}/global-discount")
     public SaleOrderResponse applyGlobalDiscount(@PathVariable Long id, @RequestBody DiscountRequest request) {
         return SaleOrderResponse.from(saleOrderService.applyGlobalDiscount(id, request.kind(), request.value()));
     }
 
+    @RequiresPermission(WritePermission.SALES_ORDER_WRITE)
     @PostMapping("/{id}/lines/{lineId}/remove")
     public SaleOrderResponse removeLine(@PathVariable Long id, @PathVariable Long lineId) {
         return SaleOrderResponse.from(saleOrderService.removeLine(id, lineId));
     }
 
+    @RequiresPermission(WritePermission.SALES_ORDER_WRITE)
     @PostMapping("/{id}/confirm")
     public SaleOrderResponse confirm(@PathVariable Long id) {
         return SaleOrderResponse.from(saleOrderService.confirm(id));
     }
 
+    @RequiresPermission(WritePermission.SALES_ORDER_WRITE)
     @PostMapping("/{id}/cancel")
     public SaleOrderResponse cancel(@PathVariable Long id) {
         return SaleOrderResponse.from(saleOrderService.cancel(id));
     }
 
+    @RequiresPermission(WritePermission.SALES_ORDER_WRITE)
     @PostMapping("/{id}/status")
     public ResponseEntity<Void> rejectStatusMutation() {
         throw new com.valeerp.kernel.DomainException(

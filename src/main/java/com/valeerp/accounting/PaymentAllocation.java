@@ -1,5 +1,8 @@
 package com.valeerp.accounting;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import jakarta.persistence.Column;
@@ -19,8 +22,9 @@ import java.util.Objects;
  * Asignación pago↔factura. Libro hijo; no se borra físicamente desde API pública.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "accounting_payment_allocations")
-public class PaymentAllocation {
+public class PaymentAllocation extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

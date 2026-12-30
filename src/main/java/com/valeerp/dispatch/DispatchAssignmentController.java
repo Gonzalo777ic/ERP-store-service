@@ -1,5 +1,7 @@
 package com.valeerp.dispatch;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,6 +23,7 @@ public class DispatchAssignmentController {
         this.desk = desk;
     }
 
+    @RequiresPermission(WritePermission.SALES_DISPATCH_CREATE)
     @PostMapping
     public DispatchViews.RouteView accept(@RequestBody AcceptAssignment request) {
         return desk.accept(request.notice());

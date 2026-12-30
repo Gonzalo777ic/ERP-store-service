@@ -1,5 +1,7 @@
 package com.valeerp.sales;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -48,6 +50,7 @@ public class TaxRateController {
         return TaxRateResponse.from(taxRateService.require(id));
     }
 
+    @RequiresPermission(WritePermission.SALES_TAX_RATE_CREATE)
     @PostMapping
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
@@ -55,12 +58,14 @@ public class TaxRateController {
         return TaxRateResponse.from(taxRateService.create(request));
     }
 
+    @RequiresPermission(WritePermission.SALES_TAX_RATE_WRITE)
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public TaxRateResponse update(@PathVariable Long id, @RequestBody TaxRateRequest request) {
         return TaxRateResponse.from(taxRateService.update(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_TAX_RATE_UNLINK)
     @PostMapping("/{id}/retire")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<Void> retire(@PathVariable Long id) {

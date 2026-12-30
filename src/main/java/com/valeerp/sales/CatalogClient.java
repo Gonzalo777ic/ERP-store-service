@@ -1,5 +1,6 @@
 package com.valeerp.sales;
 
+import com.valeerp.kernel.company.CompanyHeaderPropagation;
 import com.valeerp.kernel.DomainException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -15,7 +16,7 @@ public class CatalogClient {
 
     public CatalogClient(@Value("${valeerp.catalog.base-url}") String baseUrl,
                          @Value("${valeerp.integration.token}") String token) {
-        this.client = RestClient.builder().baseUrl(baseUrl).build();
+        this.client = RestClient.builder().requestInterceptor(CompanyHeaderPropagation.INSTANCE).baseUrl(baseUrl).build();
         this.token = token;
     }
 

@@ -9,7 +9,8 @@ public record CashRegisterResponse(
         String name,
         Long journalId,
         String currency,
-        Instant createdAt
+        Instant createdAt,
+        String createdBy, java.time.Instant updatedAt, String updatedBy
 ) {
 
     public static CashRegisterResponse from(CashRegister register) {
@@ -20,7 +21,8 @@ public record CashRegisterResponse(
                 register.getName(),
                 register.getJournalId(),
                 register.getCurrencyCode(),
-                register.getCreatedAt()
+                register.getCreatedAt(),
+                register.getCreatedBy(), register.getUpdatedAt(), register.getUpdatedBy()
         );
     }
 }

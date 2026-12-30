@@ -1,5 +1,11 @@
 package com.valeerp.accounting;
 
+import com.valeerp.kernel.DomainEntity;
+import jakarta.persistence.EntityListeners;
+import com.valeerp.kernel.company.CompanyGuard;
+import com.valeerp.kernel.company.CompanyOwned;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.Actor;
 import com.valeerp.kernel.DomainException;
 import jakarta.persistence.Column;
@@ -21,8 +27,10 @@ import java.util.Objects;
  * No se elimina un periodo cerrado.
  */
 @Entity
+@EntityListeners(CompanyGuard.class)
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "accounting_periods")
-public class AccountingPeriod {
+public class AccountingPeriod extends DomainEntity implements CompanyOwned {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -65,6 +73,9 @@ public class AccountingPeriod {
         }
         if (endDate.isBefore(startDate)) {
             throw new DomainException("La fecha fin no puede ser anterior al inicio");
+        }
+        if (code.trim().length() > AccountingPolicy.CODE_MAX_LENGTH) {
+            throw new DomainException("El código de periodo excede la longitud permitida");
         }
         AccountingPeriod period = new AccountingPeriod();
         period.companyId = companyId;

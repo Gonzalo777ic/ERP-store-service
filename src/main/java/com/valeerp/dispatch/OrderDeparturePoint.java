@@ -1,5 +1,8 @@
 package com.valeerp.dispatch;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.AttributeOverrides;
@@ -20,10 +23,11 @@ import java.time.Instant;
  * Punto de partida guardado para un pedido. Se reemplaza; no se borra por HTTP.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "order_departure_points", uniqueConstraints = {
         @UniqueConstraint(name = "order_departure_ref_uk", columnNames = {"order_kind", "order_id"})
 })
-public class OrderDeparturePoint {
+public class OrderDeparturePoint extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

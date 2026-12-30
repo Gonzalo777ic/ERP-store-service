@@ -1,6 +1,9 @@
 package com.valeerp.accounting;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,6 +17,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/accounting/periods")
+@PreAuthorize(AccountingRoles.READ)
 public class AccountingPeriodController {
 
     private final AccountingPeriodService periodService;
@@ -32,13 +36,17 @@ public class AccountingPeriodController {
         return AccountingPeriodResponse.from(periodService.require(id));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_PERIOD_CREATE)
     @PostMapping
+    @PreAuthorize(AccountingRoles.WRITE)
     @ResponseStatus(HttpStatus.CREATED)
     public AccountingPeriodResponse open(@RequestBody AccountingPeriodCreateRequest request) {
         return AccountingPeriodResponse.from(periodService.open(request));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_PERIOD_WRITE)
     @PostMapping("/{id}/close")
+    @PreAuthorize(AccountingRoles.WRITE)
     public AccountingPeriodResponse close(@PathVariable Long id) {
         return AccountingPeriodResponse.from(periodService.close(id));
     }

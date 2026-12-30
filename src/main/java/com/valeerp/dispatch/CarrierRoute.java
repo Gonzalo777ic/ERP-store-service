@@ -1,5 +1,8 @@
 package com.valeerp.dispatch;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.AttributeOverrides;
@@ -21,10 +24,11 @@ import java.time.Instant;
  * Recorrido de una entrega asignada. Libro: no se oculta ni se borra.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "carrier_routes", indexes = {
         @Index(name = "carrier_routes_carrier_idx", columnList = "carrier_id")
 })
-public class CarrierRoute {
+public class CarrierRoute extends CompanyOwnedRecord {
 
     public static final String NOT_IN_PROGRESS = "ROUTE_NOT_IN_PROGRESS";
     public static final String TOO_SOON = "LOCATION_TOO_SOON";

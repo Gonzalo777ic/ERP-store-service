@@ -1,5 +1,7 @@
 package com.valeerp.dispatch;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,12 +29,14 @@ public class CarrierController {
         return carriers.list();
     }
 
+    @RequiresPermission(WritePermission.SALES_CARRIER_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public DispatchViews.CarrierView register(@RequestBody RegisterCarrier request) {
         return carriers.register(request.code(), request.displayName(), request.identitySubject(), request.phone());
     }
 
+    @RequiresPermission(WritePermission.SALES_CARRIER_UNLINK)
     @PostMapping("/{id:\\d+}/retire")
     public ResponseEntity<Void> retire(@PathVariable Long id) {
         carriers.retire(id);

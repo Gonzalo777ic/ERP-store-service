@@ -3,7 +3,7 @@ package com.valeerp.pos;
 import java.math.BigDecimal;
 
 /**
- * El cliente puede enviar unitPrice de la lista; cualquier subtotal/total del cliente se ignora.
+ * El nombre y el precio unitario se toman del catálogo; productName y unitPrice del cliente se ignoran.
  */
 public record PosTicketAddLineRequest(
         Long productId,

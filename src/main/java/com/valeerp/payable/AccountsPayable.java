@@ -1,5 +1,11 @@
 package com.valeerp.payable;
 
+import com.valeerp.kernel.DomainEntity;
+import jakarta.persistence.EntityListeners;
+import com.valeerp.kernel.company.CompanyGuard;
+import com.valeerp.kernel.company.CompanyOwned;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import jakarta.persistence.CascadeType;
@@ -28,8 +34,10 @@ import java.util.Objects;
  * {@link #paidAmount()} excluye pagos CANCELLED.
  */
 @Entity
+@EntityListeners(CompanyGuard.class)
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "accounts_payable")
-public class AccountsPayable {
+public class AccountsPayable extends DomainEntity implements CompanyOwned {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -113,6 +121,13 @@ public class AccountsPayable {
         addInstallment(PayableInstallment.schedule(1, dueDate == null ? issueDate : dueDate, total()));
     }
 
+    public PayablePayment applyPayment(LocalDate paymentDate, Money amount, String referenceNumber,
+                                       Long paymentMethodId) {
+        PayablePayment payment = applyPayment(paymentDate, amount, referenceNumber);
+        payment.payWith(paymentMethodId);
+        return payment;
+    }
+
     public PayablePayment applyPayment(LocalDate paymentDate, Money amount, String referenceNumber) {
         assertActive();
         PayablePayment payment = PayablePayment.confirm(paymentDate, amount, referenceNumber);
@@ -133,6 +148,25 @@ public class AccountsPayable {
         return payment;
     }
 
+    /** Valida que un pago de tesorería pueda aplicarse a esta CxP. */
+    public void requirePayable(Long expectedCompanyId, Long expectedPartnerId, Money amount) {
+        if (!companyId.equals(expectedCompanyId)) {
+            throw new DomainException("La CxP " + documentNumber + " pertenece a otra compañía");
+        }
+        if (!partnerId.equals(expectedPartnerId)) {
+            throw new DomainException("La CxP " + documentNumber + " pertenece a otro proveedor");
+        }
+        if (status != PayableStatus.ACTIVE) {
+            throw new DomainException("La CxP " + documentNumber + " no está activa");
+        }
+        if (!currencyCode.equals(amount.currency())) {
+            throw new DomainException("La moneda del pago no coincide con la CxP " + documentNumber);
+        }
+        if (amount.greaterThan(balance())) {
+            throw new DomainException("El pago excede el saldo de la CxP " + documentNumber);
+        }
+    }
+
     public void cancelPayment(Long paymentId) {
         assertActive();
         PayablePayment payment = payments.stream()
@@ -140,6 +174,14 @@ public class AccountsPayable {
                 .findFirst()
                 .orElseThrow(() -> new DomainException("Pago CxP no encontrado"));
         payment.cancel();
+        Money remaining = paidAmount();
+        List<PayableInstallment> ordered = installments.stream()
+                .sorted(Comparator.comparing(PayableInstallment::getDueDate))
+                .toList();
+        for (PayableInstallment installment : ordered) {
+            installment.resetPayments();
+            remaining = installment.applyPayment(remaining);
+        }
         refreshStatus();
     }
 

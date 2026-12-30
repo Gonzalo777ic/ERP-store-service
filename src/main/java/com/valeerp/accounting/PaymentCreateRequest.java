@@ -10,6 +10,7 @@ public record PaymentCreateRequest(
         LocalDate paymentDate,
         BigDecimal amount,
         String currencyCode,
-        String referenceNumber
+        String referenceNumber,
+        Long paymentMethodId
 ) {
 }

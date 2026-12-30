@@ -1,5 +1,8 @@
 package com.valeerp.store.service.controller;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
+import com.valeerp.store.service.model.StoreMasterData;
 import com.valeerp.store.service.model.StoreSchedule;
 import com.valeerp.store.service.service.StoreScheduleService;
 import lombok.RequiredArgsConstructor;
@@ -21,15 +24,12 @@ public class StoreScheduleController {
     }
 
 
+    @RequiresPermission(WritePermission.STORE_SCHEDULE_WRITE)
+
     @PutMapping("/{id}")
     public ResponseEntity<StoreSchedule> updateDaySchedule(
             @PathVariable Long id,
-            @RequestBody StoreSchedule schedule) {
-
-        System.out.println("RECIBIENDO UPDATE PARA ID: " + id);
-        System.out.println("Hora Apertura llega como: " + schedule.getOpeningTime());
-        System.out.println("Hora Cierre llega como: " + schedule.getClosingTime());
-
+            @RequestBody StoreMasterData.ScheduleRequest schedule) {
         return ResponseEntity.ok(service.updateSchedule(id, schedule));
     }
 }

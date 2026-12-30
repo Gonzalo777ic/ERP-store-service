@@ -1,5 +1,7 @@
 package com.valeerp.sales.client;
 
+import com.valeerp.partner.PartnerCustomerData;
+
 public final class SalesClientDtos {
 
     private SalesClientDtos() {
@@ -31,8 +33,8 @@ public final class SalesClientDtos {
             String district,
             String observations
     ) {
-        SalesClientWrite toWrite() {
-            return new SalesClientWrite(
+        PartnerCustomerData toData() {
+            return new PartnerCustomerData(
                     countryCode, documentKind, documentNumber, legalName, tradeName,
                     paternalSurname, maternalSurname, salespersonUserId, salespersonName,
                     sectorId, subsectorId, priceListId, orderType, email, code, currencyCode,
@@ -68,7 +70,8 @@ public final class SalesClientDtos {
             String apartment,
             String district,
             String observations,
-            boolean active
+            boolean active,
+            java.time.Instant createdAt, String createdBy, java.time.Instant updatedAt, String updatedBy
     ) {
         static Response from(SalesClient client) {
             return new Response(
@@ -97,7 +100,8 @@ public final class SalesClientDtos {
                     client.getApartment(),
                     client.getDistrict(),
                     client.getObservations(),
-                    !client.isRetired()
+                    !client.isRetired(),
+                    client.getCreatedAt(), client.getCreatedBy(), client.getUpdatedAt(), client.getUpdatedBy()
             );
         }
     }

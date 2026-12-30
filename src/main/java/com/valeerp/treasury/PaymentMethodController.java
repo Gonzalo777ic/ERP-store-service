@@ -1,5 +1,7 @@
 package com.valeerp.treasury;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,17 +43,20 @@ public class PaymentMethodController {
         return PaymentMethodResponse.from(paymentMethodService.require(id));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_PAYMENT_METHOD_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PaymentMethodResponse create(@RequestBody PaymentMethodCreateRequest request) {
         return PaymentMethodResponse.from(paymentMethodService.create(request));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_PAYMENT_METHOD_WRITE)
     @PutMapping("/{id}")
     public PaymentMethodResponse update(@PathVariable Long id, @RequestBody PaymentMethodUpdateRequest request) {
         return PaymentMethodResponse.from(paymentMethodService.update(id, request));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_PAYMENT_METHOD_UNLINK)
     @PostMapping("/{id}/retire")
     public ResponseEntity<Void> retire(@PathVariable Long id) {
         paymentMethodService.retire(id);

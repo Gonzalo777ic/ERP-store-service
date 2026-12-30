@@ -12,10 +12,5 @@ public interface PromotionTargetRepository extends JpaRepository<PromotionTarget
     /**
      * Encuentra todos los objetivos de una promoción específica
      */
-    List<PromotionTarget> findByPromotionId(Long promotionId);
-
-    /**
-     * Elimina todos los objetivos de una promoción
-     */
-    void deleteByPromotionId(Long promotionId);
+    List<PromotionTarget> findByPromotionIdAndDeletedAtIsNull(Long promotionId);
 }

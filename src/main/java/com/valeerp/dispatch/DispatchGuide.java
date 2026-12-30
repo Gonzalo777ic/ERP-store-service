@@ -1,5 +1,8 @@
 package com.valeerp.dispatch;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -26,8 +29,9 @@ import java.util.List;
  * El delivery se registra aquí: nombre o referencia, sin un segundo contexto.
  */
 @Entity
-@Table(name = "dispatch_guides", uniqueConstraints = @UniqueConstraint(columnNames = {"series", "number"}))
-public class DispatchGuide {
+@Filter(name = CompanyContext.FILTER)
+@Table(name = "dispatch_guides", uniqueConstraints = @UniqueConstraint(columnNames = {"company_id", "series", "number"}))
+public class DispatchGuide extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -113,6 +117,15 @@ public class DispatchGuide {
     @OrderBy("id ASC")
     private List<DispatchGuideLine> lines = new ArrayList<>();
 
+    /** Resultado del último intento; nulo mientras no haya constancia. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "delivery_outcome", length = DispatchGuidePolicy.DELIVERY_OUTCOME_LENGTH)
+    private DeliveryOutcome deliveryOutcome;
+
+    @OneToMany(mappedBy = "guide", cascade = {CascadeType.PERSIST, CascadeType.MERGE})
+    @OrderBy("id ASC")
+    private List<DeliveryProof> deliveryProofs = new ArrayList<>();
+
     protected DispatchGuide() {
     }
 
@@ -188,6 +201,9 @@ public class DispatchGuide {
         if (status != DispatchGuideStatus.ISSUED) {
             throw new DomainException("Solo se asigna delivery a una guía emitida");
         }
+        if (isDelivered()) {
+            throw new DomainException("La guía ya tiene una entrega conforme registrada");
+        }
         if (when == null) {
             throw new DomainException("La fecha de asignación es obligatoria");
         }
@@ -212,6 +228,39 @@ public class DispatchGuide {
         this.medium = optionalText(medium, "El medio de entrega", DispatchGuidePolicy.MEDIUM_MAX_LENGTH);
         this.assignmentStatus = DeliveryAssignmentStatus.ASSIGNED;
         this.assignedAt = when;
+    }
+
+    /**
+     * Registra la constancia de un intento sobre la asignación vigente.
+     * Un intento fallido admite reintentos; la entrega conforme cierra el delivery.
+     */
+    public DeliveryProof recordDeliveryProof(DeliveryOutcome outcome, String receiverName, String observations,
+                                             DeliveryFailureReason failureReason, Instant when) {
+        if (status != DispatchGuideStatus.ISSUED) {
+            throw new DomainException("Solo una guía emitida admite constancia de entrega");
+        }
+        if (!assignmentStatus.isAssigned()) {
+            throw new DomainException("Asigne un transportista antes de registrar la constancia de entrega");
+        }
+        if (isDelivered()) {
+            throw new DomainException("La guía ya tiene una entrega conforme registrada");
+        }
+        DeliveryProof proof = DeliveryProof.record(this, outcome, receiverName, observations, failureReason, when);
+        deliveryProofs.add(proof);
+        this.deliveryOutcome = outcome;
+        return proof;
+    }
+
+    public boolean isDelivered() {
+        return deliveryOutcome != null && deliveryOutcome.closesDelivery();
+    }
+
+    public boolean canAssignDelivery() {
+        return status.isIssued() && !isDelivered();
+    }
+
+    public boolean canRecordDeliveryProof() {
+        return status.isIssued() && assignmentStatus.isAssigned() && !isDelivered();
     }
 
     public String documentNumber() {
@@ -249,6 +298,12 @@ public class DispatchGuide {
 
     public List<DispatchGuideLine> getLines() {
         return Collections.unmodifiableList(lines);
+    }
+
+    public DeliveryOutcome getDeliveryOutcome() { return deliveryOutcome; }
+
+    public List<DeliveryProof> getDeliveryProofs() {
+        return Collections.unmodifiableList(deliveryProofs);
     }
 
     private void assertDraft() {

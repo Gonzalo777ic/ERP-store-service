@@ -1,5 +1,7 @@
 package com.valeerp.accounting;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -58,17 +60,20 @@ public class ChartAccountController {
                 .toList();
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_ACCOUNT_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ChartAccountResponse create(@RequestBody ChartAccountCreateRequest request) {
         return ChartAccountResponse.from(chartAccountService.create(request));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_ACCOUNT_WRITE)
     @PutMapping("/{id}")
     public ChartAccountResponse update(@PathVariable Long id, @RequestBody ChartAccountUpdateRequest request) {
         return ChartAccountResponse.from(chartAccountService.update(id, request));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_ACCOUNT_UNLINK)
     @PostMapping("/{id}/retire")
     public ResponseEntity<Void> retire(@PathVariable Long id) {
         chartAccountService.retire(id);

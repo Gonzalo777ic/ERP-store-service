@@ -1,5 +1,8 @@
 package com.valeerp.dispatch;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -15,10 +18,11 @@ import java.time.Instant;
  * Libro de ubicaciones del recorrido. No se da de baja ni se borra.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "route_locations", indexes = {
         @Index(name = "route_locations_route_idx", columnList = "route_id")
 })
-public class RouteLocation {
+public class RouteLocation extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

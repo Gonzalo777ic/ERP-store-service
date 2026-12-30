@@ -1,5 +1,8 @@
 package com.valeerp.project;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import jakarta.persistence.Column;
@@ -22,8 +25,9 @@ import java.time.LocalDate;
  * Parte de horas. Libro: confirmación y anulación por estado, no delete.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "project_timesheets")
-public class TimesheetEntry {
+public class TimesheetEntry extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -1,5 +1,8 @@
 package com.valeerp.dispatch;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,8 +18,9 @@ import jakarta.persistence.Table;
  * Línea de la guía: producto y cantidad declarados en el traslado. Sin precio ni stock.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "dispatch_guide_lines")
-public class DispatchGuideLine {
+public class DispatchGuideLine extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

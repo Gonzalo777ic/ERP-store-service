@@ -1,22 +1,22 @@
 package com.valeerp.store.service.model;
 
+import lombok.Getter;
+import com.valeerp.kernel.DomainException;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.valeerp.kernel.SoftDeletable;
+import com.valeerp.kernel.company.CompanyOwnedMaster;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.time.LocalDateTime;
 
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "announcements")
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class Announcement extends SoftDeletable {
+@SQLRestriction("deleted_at IS NULL")
+@Getter
+public class Announcement extends CompanyOwnedMaster {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -39,13 +39,31 @@ public class Announcement extends SoftDeletable {
     @Column(name = "is_active")
     private boolean isActive;
 
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
-
     private String targetAudience;
 
-    @PrePersist
-    protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
+    protected Announcement() {
+    }
+
+    public static Announcement publish(StoreMasterData.AnnouncementRequest request) {
+        Announcement announcement = new Announcement();
+        announcement.revise(request);
+        return announcement;
+    }
+
+    public void revise(StoreMasterData.AnnouncementRequest request) {
+        if (request.startDate() != null && request.endDate() != null && request.startDate().isAfter(request.endDate())) {
+            throw new DomainException("La fecha de inicio no puede ser posterior a la fecha de fin");
+        }
+        title = request.title();
+        content = request.content();
+        type = request.type();
+        startDate = request.startDate();
+        endDate = request.endDate();
+        isActive = request.isActive();
+        targetAudience = request.targetAudience();
+    }
+
+    public void toggleActive() {
+        isActive = !isActive;
     }
 }

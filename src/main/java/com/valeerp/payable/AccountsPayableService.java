@@ -1,12 +1,13 @@
 package com.valeerp.payable;
 
-import com.valeerp.accounting.InvoiceDocument;
-import com.valeerp.accounting.InvoiceDocumentService;
-import com.valeerp.accounting.InvoiceSide;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.DomainExceptionHandler;
 import com.valeerp.kernel.Money;
 import com.valeerp.kernel.TimeProvider;
+import com.valeerp.treasury.PaymentMethod;
+import com.valeerp.treasury.PaymentMethodService;
+import com.valeerp.treasury.SettlementEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -19,14 +20,20 @@ import java.time.LocalDate;
 public class AccountsPayableService {
 
     private final AccountsPayableRepository accountsPayableRepository;
-    private final InvoiceDocumentService invoiceDocumentService;
+    private final SupplierInvoices supplierInvoices;
     private final TimeProvider timeProvider;
+    private final ApplicationEventPublisher events;
+    private final PaymentMethodService paymentMethodService;
 
     public AccountsPayableService(AccountsPayableRepository accountsPayableRepository,
-                                  InvoiceDocumentService invoiceDocumentService,
-                                  TimeProvider timeProvider) {
+                                  SupplierInvoices supplierInvoices,
+                                  TimeProvider timeProvider,
+                                  ApplicationEventPublisher events,
+                                  PaymentMethodService paymentMethodService) {
+        this.paymentMethodService = paymentMethodService;
+        this.events = events;
         this.accountsPayableRepository = accountsPayableRepository;
-        this.invoiceDocumentService = invoiceDocumentService;
+        this.supplierInvoices = supplierInvoices;
         this.timeProvider = timeProvider;
     }
 
@@ -44,41 +51,87 @@ public class AccountsPayableService {
 
     @Transactional
     public AccountsPayable openFromSupplierInvoice(Long supplierInvoiceId) {
-        InvoiceDocument invoice = invoiceDocumentService.require(supplierInvoiceId);
-        if (invoice.getSide() != InvoiceSide.VENDOR) {
+        SupplierInvoices.SupplierInvoice invoice = supplierInvoices.require(supplierInvoiceId);
+        if (!invoice.vendor()) {
             throw new DomainException("Solo una factura proveedor abre CxP");
         }
         accountsPayableRepository.findBySupplierInvoiceId(supplierInvoiceId).ifPresent(existing -> {
             throw new DomainException("Ya existe CxP para la factura " + supplierInvoiceId);
         });
         AccountsPayable payable = AccountsPayable.open(
-                invoice.getCompanyId(),
-                invoice.getPartnerId(),
-                invoice.getId(),
-                invoice.getDocumentNumber(),
-                invoice.getIssueDate(),
+                invoice.companyId(),
+                invoice.partnerId(),
+                invoice.id(),
+                invoice.documentNumber(),
+                invoice.issueDate(),
                 invoice.total()
         );
-        payable.scheduleSingleInstallment(invoice.getDueDate());
+        payable.scheduleSingleInstallment(invoice.dueDate());
         return accountsPayableRepository.save(payable);
     }
 
     @Transactional
-    public AccountsPayable applyPayment(Long id, LocalDate paymentDate, BigDecimal amount, String referenceNumber) {
+    public AccountsPayable applyPayment(Long id, LocalDate paymentDate, BigDecimal amount, String referenceNumber,
+                                        Long paymentMethodId) {
         AccountsPayable payable = require(id);
-        payable.applyPayment(
+        if (paymentMethodId != null) {
+            PaymentMethod method = paymentMethodService.require(paymentMethodId);
+            if (method.isRequiresReference() && (referenceNumber == null || referenceNumber.isBlank())) {
+                throw new DomainException("El método de pago exige referencia");
+            }
+        }
+        PayablePayment payment = payable.applyPayment(
                 paymentDate == null ? LocalDate.now() : paymentDate,
                 Money.of(amount, payable.getCurrencyCode()),
-                referenceNumber
+                referenceNumber,
+                paymentMethodId
         );
-        return accountsPayableRepository.save(payable);
+        AccountsPayable saved = accountsPayableRepository.saveAndFlush(payable);
+        events.publishEvent(SettlementEvent.payment(SettlementEvent.Source.PAYABLE, payment.getId(),
+                payable.getCompanyId(), payment.getPaymentDate(), payment.money(), payment.getPaymentMethodId(),
+                "Pago de " + payable.getDocumentNumber()));
+        return saved;
+    }
+
+    public void validateTreasuryPayment(Long id, Long companyId, Long partnerId, Money amount) {
+        require(id).requirePayable(companyId, partnerId, amount);
+    }
+
+    @Transactional
+    public Long applyTreasuryPayment(Long id, Long companyId, Long partnerId, LocalDate paymentDate,
+                                     Money amount, String referenceNumber, Long paymentMethodId) {
+        AccountsPayable payable = accountsPayableRepository.findForUpdate(id)
+                .orElseThrow(() -> new DomainException(DomainExceptionHandler.NOT_FOUND_CODE, "Cuenta por pagar no encontrada"));
+        payable.requirePayable(companyId, partnerId, amount);
+        PayablePayment payment = payable.applyPayment(paymentDate, amount, referenceNumber, paymentMethodId);
+        accountsPayableRepository.saveAndFlush(payable);
+        return payment.getId();
+    }
+
+    @Transactional
+    public void reverseTreasuryPayment(Long id, Long paymentId) {
+        AccountsPayable payable = accountsPayableRepository.findForUpdate(id)
+                .orElseThrow(() -> new DomainException(DomainExceptionHandler.NOT_FOUND_CODE, "Cuenta por pagar no encontrada"));
+        boolean confirmed = payable.getPayments().stream()
+                .anyMatch(p -> paymentId.equals(p.getId()) && p.getStatus() == PayablePaymentStatus.CONFIRMED);
+        if (confirmed) {
+            payable.cancelPayment(paymentId);
+            accountsPayableRepository.save(payable);
+            publishReversal(payable, paymentId);
+        }
     }
 
     @Transactional
     public AccountsPayable cancelPayment(Long id, Long paymentId) {
         AccountsPayable payable = require(id);
         payable.cancelPayment(paymentId);
+        publishReversal(payable, paymentId);
         return accountsPayableRepository.save(payable);
+    }
+
+    private void publishReversal(AccountsPayable payable, Long paymentId) {
+        events.publishEvent(SettlementEvent.reversal(SettlementEvent.Direction.PAYMENT,
+                SettlementEvent.Source.PAYABLE, paymentId, payable.getCompanyId()));
     }
 
     /**
@@ -92,8 +145,7 @@ public class AccountsPayableService {
         }
         Long reversalEntryId = null;
         if (payable.getSupplierInvoiceId() != null) {
-            InvoiceDocument voided = invoiceDocumentService.voidByReversal(payable.getSupplierInvoiceId());
-            reversalEntryId = voided.getProposedJournalEntryId();
+            reversalEntryId = supplierInvoices.voidByReversal(payable.getSupplierInvoiceId());
         }
         payable.voidByReversal(timeProvider.now(), reversalEntryId);
         return accountsPayableRepository.save(payable);

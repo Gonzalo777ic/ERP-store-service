@@ -3,13 +3,18 @@ package com.valeerp.helpdesk;
 import com.valeerp.kernel.Actors;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.DomainExceptionHandler;
+import com.valeerp.notification.CommercialNotifications;
 import com.valeerp.kernel.TimeProvider;
 import com.valeerp.partner.PartnerService;
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 @Service
@@ -19,11 +24,14 @@ public class HelpdeskTicketService {
     private final HelpdeskSlaService slaService;
     private final PartnerService partnerService;
     private final TimeProvider timeProvider;
+    private final CommercialNotifications notifications;
 
     public HelpdeskTicketService(HelpdeskTicketRepository ticketRepository,
                                  HelpdeskSlaService slaService,
                                  PartnerService partnerService,
-                                 TimeProvider timeProvider) {
+                                 TimeProvider timeProvider,
+                                 CommercialNotifications notifications) {
+        this.notifications = notifications;
         this.ticketRepository = ticketRepository;
         this.slaService = slaService;
         this.partnerService = partnerService;
@@ -31,16 +39,20 @@ public class HelpdeskTicketService {
     }
 
     public Page<HelpdeskTicket> list(TicketStatus status, Long partnerId, Long assigneeUserId, Pageable pageable) {
-        if (assigneeUserId != null) {
-            return ticketRepository.findByAssigneeUserId(assigneeUserId, pageable);
-        }
-        if (partnerId != null) {
-            return ticketRepository.findByPartnerId(partnerId, pageable);
-        }
-        if (status != null) {
-            return ticketRepository.findByStatus(status, pageable);
-        }
-        return ticketRepository.findAll(pageable);
+        Specification<HelpdeskTicket> filter = (root, query, builder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (status != null) {
+                predicates.add(builder.equal(root.get("status"), status));
+            }
+            if (partnerId != null) {
+                predicates.add(builder.equal(root.get("partnerId"), partnerId));
+            }
+            if (assigneeUserId != null) {
+                predicates.add(builder.equal(root.get("assigneeUserId"), assigneeUserId));
+            }
+            return builder.and(predicates.toArray(Predicate[]::new));
+        };
+        return ticketRepository.findAll(filter, pageable);
     }
 
     public HelpdeskTicket require(Long id) {
@@ -62,12 +74,13 @@ public class HelpdeskTicketService {
                 sla,
                 timeProvider.now()
         );
-        return ticketRepository.save(ticket);
+        return saveAssigned(ticket, null);
     }
 
     @Transactional
     public HelpdeskTicket update(Long id, TicketUpdateRequest request) {
         HelpdeskTicket ticket = require(id);
+        Long previous = ticket.getAssigneeUserId();
         ensurePartner(request.partnerId());
         TicketPriority priority = request.priority() == null || request.priority().isBlank()
                 ? null
@@ -82,14 +95,22 @@ public class HelpdeskTicketService {
         if (request.slaId() != null) {
             ticket.reapplySla(slaService.require(request.slaId()));
         }
-        return ticketRepository.save(ticket);
+        return saveAssigned(ticket, previous);
     }
 
     @Transactional
     public HelpdeskTicket assign(Long id, TicketAssignRequest request) {
         HelpdeskTicket ticket = require(id);
+        Long previous = ticket.getAssigneeUserId();
         ticket.assign(request == null ? null : request.assigneeUserId());
-        return ticketRepository.save(ticket);
+        return saveAssigned(ticket, previous);
+    }
+
+    private HelpdeskTicket saveAssigned(HelpdeskTicket ticket, Long previous) {
+        HelpdeskTicket saved = ticketRepository.save(ticket);
+        notifications.ticketAssigned(saved.getId(), saved.getSubject(), saved.getPriority().name(), previous,
+                saved.getAssigneeUserId(), timeProvider.now());
+        return saved;
     }
 
     @Transactional

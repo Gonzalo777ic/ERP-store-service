@@ -1,5 +1,7 @@
 package com.valeerp.crm;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -53,6 +55,7 @@ public class CrmActivityController {
                 .toList();
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_CREATE)
     @PostMapping("/opportunities/{opportunityId}/activities")
     @ResponseStatus(HttpStatus.CREATED)
     public ActivityResponse schedule(@PathVariable Long opportunityId, @RequestBody ActivityCreateRequest request) {
@@ -64,19 +67,28 @@ public class CrmActivityController {
         return ActivityResponse.from(activityService.require(id));
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_WRITE)
     @PutMapping("/activities/{id}")
     public ActivityResponse reschedule(@PathVariable Long id, @RequestBody ActivityUpdateRequest request) {
         return ActivityResponse.from(activityService.reschedule(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_WRITE)
     @PostMapping("/activities/{id}/complete")
     public ActivityResponse complete(@PathVariable Long id, @RequestBody(required = false) ActivityCompleteRequest request) {
         return ActivityResponse.from(activityService.complete(id, request));
     }
 
+    @RequiresPermission(WritePermission.SALES_CRM_WRITE)
     @PostMapping("/activities/{id}/cancel")
     public ActivityResponse cancel(@PathVariable Long id, @RequestBody ActivityCancelRequest request) {
         return ActivityResponse.from(activityService.cancel(id, request));
+    }
+
+    @RequiresPermission(WritePermission.SALES_CRM_WRITE)
+    @PostMapping("/activities/{id}/reminder/dismiss")
+    public ActivityResponse dismissReminder(@PathVariable Long id) {
+        return ActivityResponse.from(activityService.dismissReminder(id));
     }
 
     private static ActivityStatus parseStatus(String raw) {

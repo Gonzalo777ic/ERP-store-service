@@ -1,5 +1,9 @@
 package com.valeerp.store.service.controller;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
+import com.valeerp.kernel.error.ApiProblemException;
+import com.valeerp.kernel.error.ErrorCode;
 import com.valeerp.store.service.model.*;
 import com.valeerp.store.service.repository.AccountsReceivableRepository;
 import com.valeerp.store.service.repository.CreditDocumentRepository;
@@ -9,13 +13,13 @@ import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -35,7 +39,7 @@ public class CreditDocumentController {
     public static class CreditDocumentPayload {
         private Long accountsReceivableId;
         private String type;
-        private Double amount;
+        private BigDecimal amount;
         private LocalDate issueDate;
         private LocalDate dueDate;
 
@@ -64,6 +68,7 @@ public class CreditDocumentController {
         return ResponseEntity.ok(legalEntityRepository.findAll());
     }
 
+    @RequiresPermission(WritePermission.SALES_CREDIT_DOCUMENT_CREATE)
     @PostMapping
     @Transactional
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_USER')")
@@ -82,52 +87,48 @@ public class CreditDocumentController {
                     .orElseThrow(() -> new RuntimeException("No hay ninguna Entidad Legal registrada en el sistema."));
         }
 
-        CreditDocument doc = CreditDocument.builder()
-                .accountsReceivable(ar)
-                .type(CreditDocumentType.valueOf(payload.getType()))
-                .amount(payload.getAmount())
-                .issueDate(payload.getIssueDate())
-                .dueDate(payload.getDueDate())
-
-                .debtorName(payload.getDebtorName())
-                .debtorIdNumber(payload.getDebtorIdNumber())
-
-                .creditor(creditorEntity)
-
-                .documentNumber(payload.getDocumentNumber())
-                .status(CreditDocumentStatus.DRAFT)
-                .legalNotes(payload.getLegalNotes())
-                .placeOfIssue(payload.getPlaceOfIssue())
-                .placeOfPayment(payload.getPlaceOfPayment())
-                .guarantorName(payload.getGuarantorName())
-                .guarantorIdNumber(payload.getGuarantorIdNumber())
-                .build();
+        CreditDocument doc = CreditDocument.draft(ar, creditorEntity, new CreditDocument.Draft(
+                CreditDocumentType.valueOf(payload.getType()), payload.getDocumentNumber(), payload.getAmount(),
+                payload.getIssueDate(), payload.getDueDate(), payload.getDebtorName(), payload.getDebtorIdNumber(),
+                payload.getGuarantorName(), payload.getGuarantorIdNumber(), payload.getLegalNotes(),
+                payload.getPlaceOfIssue(), payload.getPlaceOfPayment()));
 
         return ResponseEntity.ok(creditDocumentRepository.save(doc));
     }
 
+    @RequiresPermission(WritePermission.SALES_CREDIT_DOCUMENT_WRITE)
     @PatchMapping("/{id}/status")
+    @Transactional
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN')")
     public ResponseEntity<?> updateStatus(@PathVariable Long id, @RequestParam String status) {
         return creditDocumentRepository.findById(id).map(doc -> {
-            doc.setStatus(CreditDocumentStatus.valueOf(status));
+            doc.changeStatus(CreditDocumentStatus.valueOf(status));
             return ResponseEntity.ok(creditDocumentRepository.save(doc));
-        }).orElse(ResponseEntity.notFound().build());
+        }).orElseThrow(CreditDocumentController::notFound);
     }
 
+    @RequiresPermission(WritePermission.SALES_CREDIT_DOCUMENT_WRITE)
+    @PostMapping("/{id}/cancel")
+    @Transactional
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_USER')")
+    public ResponseEntity<CreditDocument> cancel(@PathVariable Long id) {
+        return creditDocumentRepository.findById(id).map(doc -> {
+            doc.cancel();
+            return ResponseEntity.ok(creditDocumentRepository.save(doc));
+        }).orElseThrow(CreditDocumentController::notFound);
+    }
+
+    /** Compatibilidad: anula el documento sin borrarlo. */
+    @RequiresPermission(WritePermission.SALES_CREDIT_DOCUMENT_WRITE)
     @DeleteMapping("/{id}")
     @Transactional
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_USER')")
-    public ResponseEntity<?> delete(@PathVariable Long id) {
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
         return creditDocumentRepository.findById(id).map(doc -> {
-            if (doc.getStatus() != CreditDocumentStatus.DRAFT) {
-                return ResponseEntity.badRequest()
-                        .body("No se puede eliminar un documento que ya ha sido firmado o procesado.");
-            }
-
-            creditDocumentRepository.delete(doc);
-            return ResponseEntity.noContent().build();
-        }).orElse(ResponseEntity.notFound().build());
+            doc.cancel();
+            creditDocumentRepository.save(doc);
+            return ResponseEntity.noContent().<Void>build();
+        }).orElseThrow(CreditDocumentController::notFound);
     }
 
 
@@ -143,12 +144,14 @@ public class CreditDocumentController {
 
         } catch (IllegalStateException e) {
 
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(e.getMessage());
+            throw new ApiProblemException(ErrorCode.ACCESS_DENIED, e.getMessage());
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("Error generando el documento");
+            throw new ApiProblemException(ErrorCode.INTERNAL_ERROR, "Error generando el documento");
         }
+    }
+
+    private static ApiProblemException notFound() {
+        return ApiProblemException.notFound("Documento de crédito no encontrado");
     }
 
 

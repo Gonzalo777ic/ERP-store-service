@@ -2,18 +2,24 @@ package com.valeerp.treasury;
 
 import com.valeerp.store.service.model.CashMovement;
 import com.valeerp.store.service.model.CashMovementType;
-import com.valeerp.store.service.model.PaymentMethodConfig;
 import com.valeerp.kernel.Actors;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.DomainExceptionHandler;
 import com.valeerp.kernel.Money;
 import com.valeerp.kernel.TimeProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.valeerp.payable.AccountsPayableService;
+
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class MassVendorPaymentService {
@@ -22,11 +28,17 @@ public class MassVendorPaymentService {
     private final PaymentMethodService paymentMethodService;
     private final TreasuryCashMovementService cashMovementService;
     private final TimeProvider timeProvider;
+    private final AccountsPayableService payableService;
+    private final ApplicationEventPublisher events;
 
     public MassVendorPaymentService(MassVendorPaymentRepository repository,
                                     PaymentMethodService paymentMethodService,
                                     TreasuryCashMovementService cashMovementService,
-                                    TimeProvider timeProvider) {
+                                    TimeProvider timeProvider,
+                                    AccountsPayableService payableService,
+                                    ApplicationEventPublisher events) {
+        this.events = events;
+        this.payableService = payableService;
         this.repository = repository;
         this.paymentMethodService = paymentMethodService;
         this.cashMovementService = cashMovementService;
@@ -80,6 +92,7 @@ public class MassVendorPaymentService {
                     line.concept()
             );
         }
+        validatePayables(batch);
         return repository.save(batch);
     }
 
@@ -92,11 +105,18 @@ public class MassVendorPaymentService {
 
     @Transactional
     public MassVendorPayment post(Long id) {
-        MassVendorPayment batch = require(id);
-        PaymentMethodConfig method = paymentMethodService.require(batch.getPaymentMethodId());
+        MassVendorPayment batch = repository.findForUpdate(id)
+                .orElseThrow(() -> new DomainException(
+                        DomainExceptionHandler.NOT_FOUND_CODE, "Pago masivo no encontrado"));
+        batch.markPosted(timeProvider.now());
+        LocalDate paymentDate = TreasuryPolicy.today(timeProvider.now());
+        PaymentMethod method = paymentMethodService.require(batch.getPaymentMethodId());
         CashChannel channel = batch.getBankAccountId() != null ? CashChannel.BANK : CashChannel.CASH_REGISTER;
         if (channel == CashChannel.CASH_REGISTER && batch.getCashRegisterId() == null) {
             throw new DomainException("El pago en efectivo exige caja");
+        }
+        if (channel == CashChannel.CASH_REGISTER) {
+            cashMovementService.requireOpenSession(batch.getCashSessionId());
         }
         for (MassVendorPaymentLine line : batch.getLines()) {
             String concept = line.getConcept() == null || line.getConcept().isBlank()
@@ -117,10 +137,45 @@ public class MassVendorPaymentService {
                     Actors.currentActor(),
                     timeProvider.now()
             );
-            cashMovementService.save(movement);
+            CashMovement saved = cashMovementService.save(movement);
+            Long paymentId = null;
+            if (line.getPayableDocumentId() != null) {
+                paymentId = payableService.applyTreasuryPayment(
+                        line.getPayableDocumentId(),
+                        batch.getCompanyId(),
+                        line.getPartnerId(),
+                        paymentDate,
+                        line.amount(),
+                        batch.getReference(),
+                        method.getId()
+                );
+            }
+            batch.linkPosting(line, saved.getId(), paymentId);
+            if (paymentId != null) {
+                events.publishEvent(SettlementEvent.payment(SettlementEvent.Source.PAYABLE, paymentId,
+                        batch.getCompanyId(), paymentDate, line.amount(), method.getId(), concept));
+            } else {
+                events.publishEvent(SettlementEvent.payment(SettlementEvent.Source.MASS_PAYMENT, saved.getId(),
+                        batch.getCompanyId(), paymentDate, line.amount(), method.getId(), concept));
+            }
         }
-        batch.markPosted(timeProvider.now());
         return repository.save(batch);
+    }
+
+    private void validatePayables(MassVendorPayment batch) {
+        Map<Long, Money> totals = new LinkedHashMap<>();
+        Map<Long, Long> partners = new HashMap<>();
+        for (MassVendorPaymentLine line : batch.getLines()) {
+            Long payableId = line.getPayableDocumentId();
+            if (payableId == null) {
+                continue;
+            }
+            payableService.validateTreasuryPayment(payableId, batch.getCompanyId(), line.getPartnerId(), line.amount());
+            totals.merge(payableId, line.amount(), Money::plus);
+            partners.put(payableId, line.getPartnerId());
+        }
+        totals.forEach((payableId, total) ->
+                payableService.validateTreasuryPayment(payableId, batch.getCompanyId(), partners.get(payableId), total));
     }
 
     @Transactional

@@ -18,6 +18,9 @@ public final class ProjectPolicy {
 
     public static final BigDecimal MIN_TIMESHEET_HOURS = new BigDecimal("0.25");
 
+    public static final BigDecimal PERCENT_BASE = new BigDecimal("100");
+    public static final int PERCENT_SCALE = 2;
+
     private ProjectPolicy() {
     }
 

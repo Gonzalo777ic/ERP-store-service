@@ -1,5 +1,8 @@
 package com.valeerp.treasury;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import jakarta.persistence.Column;
@@ -18,8 +21,9 @@ import java.math.BigDecimal;
  * Línea del lote de pago masivo. Guarda ids locales de partner y documento por pagar (sin Feign).
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "mass_vendor_payment_lines")
-public class MassVendorPaymentLine {
+public class MassVendorPaymentLine extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -44,7 +48,26 @@ public class MassVendorPaymentLine {
     @Column(length = TreasuryPolicy.CONCEPT_MAX_LENGTH)
     private String concept;
 
+    @Column(name = "cash_movement_id")
+    private Long cashMovementId;
+
+    @Column(name = "payable_payment_id")
+    private Long payablePaymentId;
+
     protected MassVendorPaymentLine() {
+    }
+
+    void linkPosting(Long movementId, Long paymentId) {
+        this.cashMovementId = movementId;
+        this.payablePaymentId = paymentId;
+    }
+
+    public Long getCashMovementId() {
+        return cashMovementId;
+    }
+
+    public Long getPayablePaymentId() {
+        return payablePaymentId;
     }
 
     static MassVendorPaymentLine create(MassVendorPayment batch, Long partnerId, Long payableDocumentId,

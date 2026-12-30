@@ -20,11 +20,13 @@ public class StoreStatusService {
 
     private final StoreScheduleRepository scheduleRepository;
     private final StoreScheduleExceptionRepository exceptionRepository;
+    private final StoreScheduleService scheduleService;
 
     /**
      *  Calcula el estado actual basado en reglas y excepciones.
      */
     public StoreStatusDTO getCurrentStatus() {
+        scheduleService.getAllSchedules();
         LocalDateTime now = LocalDateTime.now();
 
         EffectiveSchedule todaySchedule = getEffectiveSchedule(now.toLocalDate());

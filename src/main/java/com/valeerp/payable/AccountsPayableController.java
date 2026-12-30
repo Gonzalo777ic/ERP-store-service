@@ -1,6 +1,7 @@
 package com.valeerp.payable;
 
-import com.valeerp.accounting.AccountingPolicy;
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -21,6 +22,8 @@ import java.time.LocalDate;
 @RequestMapping("/api/accounting/accounts-payable")
 public class AccountsPayableController {
 
+    private static final int DEFAULT_PAGE_SIZE = 20;
+
     private final AccountsPayableService accountsPayableService;
 
     public AccountsPayableController(AccountsPayableService accountsPayableService) {
@@ -30,7 +33,7 @@ public class AccountsPayableController {
     @GetMapping
     public PageResponse<AccountsPayableResponse> list(
             @RequestParam Long companyId,
-            @PageableDefault(size = AccountingPolicy.DEFAULT_PAGE_SIZE) Pageable pageable) {
+            @PageableDefault(size = DEFAULT_PAGE_SIZE) Pageable pageable) {
         return PageResponse.from(accountsPayableService.list(companyId, pageable).map(AccountsPayableResponse::from));
     }
 
@@ -39,28 +42,33 @@ public class AccountsPayableController {
         return AccountsPayableResponse.from(accountsPayableService.require(id));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_PAYABLE_CREATE)
     @PostMapping("/from-invoice/{supplierInvoiceId}")
     @ResponseStatus(HttpStatus.CREATED)
     public AccountsPayableResponse openFromInvoice(@PathVariable Long supplierInvoiceId) {
         return AccountsPayableResponse.from(accountsPayableService.openFromSupplierInvoice(supplierInvoiceId));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_PAYABLE_WRITE)
     @PostMapping("/{id}/payments")
     public AccountsPayableResponse pay(@PathVariable Long id, @RequestBody PaymentRequest request) {
         return AccountsPayableResponse.from(accountsPayableService.applyPayment(
-                id, request.paymentDate(), request.amount(), request.referenceNumber()));
+                id, request.paymentDate(), request.amount(), request.referenceNumber(), request.paymentMethodId()));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_PAYABLE_WRITE)
     @PostMapping("/{id}/payments/{paymentId}/cancel")
     public AccountsPayableResponse cancelPayment(@PathVariable Long id, @PathVariable Long paymentId) {
         return AccountsPayableResponse.from(accountsPayableService.cancelPayment(id, paymentId));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_PAYABLE_WRITE)
     @PostMapping("/{id}/void")
     public AccountsPayableResponse voidByReversal(@PathVariable Long id) {
         return AccountsPayableResponse.from(accountsPayableService.voidByReversal(id));
     }
 
-    public record PaymentRequest(LocalDate paymentDate, BigDecimal amount, String referenceNumber) {
+    public record PaymentRequest(LocalDate paymentDate, BigDecimal amount, String referenceNumber,
+                                 Long paymentMethodId) {
     }
 }

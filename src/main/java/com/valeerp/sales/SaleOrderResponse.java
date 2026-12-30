@@ -1,5 +1,7 @@
 package com.valeerp.sales;
 
+import com.valeerp.kernel.Money;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -29,15 +31,23 @@ public record SaleOrderResponse(
         Instant confirmedAt,
         Instant cancelledAt,
         List<SaleOrderLineResponse> lines,
-        SaleOrderDocumentResponse commercialDocument
+        SaleOrderDocumentResponse commercialDocument,
+        Instant expiredAt,
+        BigDecimal marginAmount,
+        BigDecimal marginPercent,
+        BigDecimal manualDiscountPercent,
+        Long saleId,
+        Long branchId,
+        Long warehouseId
 ) {
 
     public static SaleOrderResponse from(SaleOrder order) {
+        Money margin = SaleOrderMetrics.orderMargin(order);
         return new SaleOrderResponse(
                 order.getId(),
                 order.getPartnerId(),
                 order.getOpportunityId(),
-                order.getStatus().name(),
+                order.isExpired() ? SalesPolicy.EXPIRED_STATUS : order.getStatus().name(),
                 order.getInvoicingPolicy().name(),
                 order.getCurrency(),
                 order.getValidUntil(),
@@ -57,8 +67,15 @@ public record SaleOrderResponse(
                 order.getCreatedAt(),
                 order.getConfirmedAt(),
                 order.getCancelledAt(),
-                order.getLines().stream().map(SaleOrderLineResponse::from).toList(),
-                SaleOrderDocumentResponse.from(order.getCommercialDocument())
+                order.getLines().stream().map(line -> SaleOrderLineResponse.from(line, order.getCurrency())).toList(),
+                SaleOrderDocumentResponse.from(order.getCommercialDocument()),
+                order.getExpiredAt(),
+                margin == null ? null : margin.amount(),
+                SaleOrderMetrics.percentOf(margin, order.getBaseAmount()),
+                SaleOrderMetrics.manualDiscountPercent(order),
+                order.getSaleId(),
+                order.getBranchId(),
+                order.getWarehouseId()
         );
     }
 }

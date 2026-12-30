@@ -11,13 +11,16 @@ public record CashSessionResponse(
         Instant closedAt,
         String closedBy,
         MoneyDto openingCash,
+        MoneyDto incomeTotal,
+        MoneyDto expenseTotal,
         MoneyDto expectedCash,
+        MoneyDto nonCashNet,
         MoneyDto countedCash,
         MoneyDto difference,
         String differenceNote
 ) {
 
-    public static CashSessionResponse from(CashSession session) {
+    public static CashSessionResponse from(CashSession session, CashSessionBalance balance) {
         return new CashSessionResponse(
                 session.getId(),
                 session.getCashRegisterId(),
@@ -27,7 +30,10 @@ public record CashSessionResponse(
                 session.getClosedAt(),
                 session.getClosedBy(),
                 MoneyDto.from(session.openingCash()),
-                MoneyDto.from(session.expectedCash()),
+                MoneyDto.from(balance.income()),
+                MoneyDto.from(balance.expense()),
+                MoneyDto.from(session.isOpen() ? balance.expectedCash() : session.expectedCash()),
+                MoneyDto.from(balance.nonCashNet()),
                 MoneyDto.from(session.countedCash()),
                 MoneyDto.from(session.difference()),
                 session.getDifferenceNote()

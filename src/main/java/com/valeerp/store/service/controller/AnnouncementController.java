@@ -1,6 +1,9 @@
 package com.valeerp.store.service.controller;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.store.service.model.Announcement;
+import com.valeerp.store.service.model.StoreMasterData;
 import com.valeerp.store.service.service.AnnouncementService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -46,8 +49,9 @@ public class AnnouncementController {
      * Crear un nuevo anuncio
      * POST /api/store/announcements
      */
+    @RequiresPermission(WritePermission.STORE_ANNOUNCEMENT_CREATE)
     @PostMapping
-    public ResponseEntity<Announcement> create(@RequestBody Announcement announcement) {
+    public ResponseEntity<Announcement> create(@RequestBody StoreMasterData.AnnouncementRequest announcement) {
         return ResponseEntity.ok(service.create(announcement));
     }
 
@@ -55,10 +59,11 @@ public class AnnouncementController {
      * Actualizar un anuncio existente
      * PUT /api/store/announcements/{id}
      */
+    @RequiresPermission(WritePermission.STORE_ANNOUNCEMENT_WRITE)
     @PutMapping("/{id}")
     public ResponseEntity<Announcement> update(
             @PathVariable Long id,
-            @RequestBody Announcement announcement) {
+            @RequestBody StoreMasterData.AnnouncementRequest announcement) {
         return ResponseEntity.ok(service.update(id, announcement));
     }
 
@@ -66,18 +71,20 @@ public class AnnouncementController {
      * Alternar estado Activo/Inactivo (Switch rápido)
      * PATCH /api/store/announcements/{id}/toggle
      */
+    @RequiresPermission(WritePermission.STORE_ANNOUNCEMENT_WRITE)
     @PatchMapping("/{id}/toggle")
     public ResponseEntity<Announcement> toggleActive(@PathVariable Long id) {
         return ResponseEntity.ok(service.toggleActive(id));
     }
 
     /**
-     * Eliminar físicamente un anuncio
+     * Dar de baja un anuncio
      * DELETE /api/store/announcements/{id}
      */
+    @RequiresPermission(WritePermission.STORE_ANNOUNCEMENT_UNLINK)
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        service.delete(id);
+    public ResponseEntity<Void> retire(@PathVariable Long id) {
+        service.retire(id);
         return ResponseEntity.noContent().build();
     }
 }

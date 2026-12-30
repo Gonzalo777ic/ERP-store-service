@@ -1,5 +1,8 @@
 package com.valeerp.pos;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import com.valeerp.kernel.Money;
 import jakarta.persistence.CascadeType;
@@ -23,8 +26,9 @@ import java.util.List;
  * Devolución POS. Libro con estados; confirmación aplica cantidades en el ticket y documento de reverso.
  */
 @Entity
+@Filter(name = CompanyContext.FILTER)
 @Table(name = "pos_returns")
-public class PosReturn {
+public class PosReturn extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

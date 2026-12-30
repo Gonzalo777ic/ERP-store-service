@@ -1,5 +1,7 @@
 package com.valeerp.partner;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,17 +35,20 @@ public class LocalPriceListRefController {
         return LocalPriceListRefResponse.from(priceListRefService.require(id));
     }
 
+    @RequiresPermission(WritePermission.CONTACTS_CATALOG_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public LocalPriceListRefResponse create(@RequestBody LocalPriceListRefRequest request) {
         return LocalPriceListRefResponse.from(priceListRefService.create(request));
     }
 
+    @RequiresPermission(WritePermission.CONTACTS_CATALOG_WRITE)
     @PutMapping("/{id}")
     public LocalPriceListRefResponse update(@PathVariable Long id, @RequestBody LocalPriceListRefRequest request) {
         return LocalPriceListRefResponse.from(priceListRefService.update(id, request));
     }
 
+    @RequiresPermission(WritePermission.CONTACTS_CATALOG_UNLINK)
     @PostMapping("/{id}/retire")
     public ResponseEntity<Void> retire(@PathVariable Long id) {
         priceListRefService.retire(id);

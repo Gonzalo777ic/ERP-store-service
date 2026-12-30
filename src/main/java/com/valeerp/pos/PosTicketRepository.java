@@ -8,6 +8,8 @@ public interface PosTicketRepository extends JpaRepository<PosTicket, Long> {
 
     Page<PosTicket> findByPosConfigId(Long posConfigId, Pageable pageable);
 
+    Page<PosTicket> findByPosConfigIdAndStatus(Long posConfigId, PosTicketStatus status, Pageable pageable);
+
     Page<PosTicket> findByCompanyId(Long companyId, Pageable pageable);
 
     Page<PosTicket> findByStatus(PosTicketStatus status, Pageable pageable);

@@ -1,5 +1,7 @@
 package com.valeerp.accounting;
 
+import com.valeerp.kernel.access.RequiresPermission;
+import com.valeerp.kernel.access.WritePermission;
 import com.valeerp.kernel.api.PageResponse;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -38,17 +40,20 @@ public class InvoiceDocumentController {
         return InvoiceDocumentResponse.from(invoiceDocumentService.require(id));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_INVOICE_CREATE)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public InvoiceDocumentResponse create(@RequestBody InvoiceDocumentCreateRequest request) {
         return InvoiceDocumentResponse.from(invoiceDocumentService.createDraft(request));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_INVOICE_WRITE)
     @PostMapping("/{id}/post")
     public InvoiceDocumentResponse post(@PathVariable Long id) {
         return InvoiceDocumentResponse.from(invoiceDocumentService.post(id));
     }
 
+    @RequiresPermission(WritePermission.ACCOUNTING_INVOICE_WRITE)
     @PostMapping("/{id}/void")
     public InvoiceDocumentResponse voidByReversal(@PathVariable Long id) {
         return InvoiceDocumentResponse.from(invoiceDocumentService.voidByReversal(id));

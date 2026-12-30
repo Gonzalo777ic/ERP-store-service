@@ -1,5 +1,8 @@
 package com.valeerp.crm;
 
+import com.valeerp.kernel.company.CompanyOwnedRecord;
+import org.hibernate.annotations.Filter;
+import com.valeerp.kernel.company.CompanyContext;
 import com.valeerp.kernel.DomainException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -8,6 +11,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
@@ -16,8 +20,9 @@ import java.time.Instant;
  * Actividad CRM ligada a una oportunidad. Libro: complete/cancel por estado; sin delete físico.
  */
 @Entity
-@Table(name = "crm_activities")
-public class CrmActivity {
+@Filter(name = CompanyContext.FILTER)
+@Table(name = "crm_activities", indexes = @Index(name = "idx_crm_activities_status_due", columnList = "status, due_at"))
+public class CrmActivity extends CompanyOwnedRecord {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -42,6 +47,15 @@ public class CrmActivity {
 
     @Column(name = "due_at")
     private Instant dueAt;
+
+    @Column(name = "reminder_at")
+    private Instant reminderAt;
+
+    @Column(name = "reminder_dismissed_at")
+    private Instant reminderDismissedAt;
+
+    @Column(name = "assignee_user_id")
+    private Long assigneeUserId;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -82,6 +96,41 @@ public class CrmActivity {
         applySubject(subject);
         this.notes = blankToNull(notes);
         this.dueAt = dueAt;
+    }
+
+    public void assignTo(Long userId) {
+        assertPlanned();
+        if (userId != null && userId <= 0) {
+            throw new DomainException("El responsable de la actividad no es válido");
+        }
+        this.assigneeUserId = userId;
+    }
+
+    public Long getAssigneeUserId() {
+        return assigneeUserId;
+    }
+
+    public void changeReminder(Instant reminder) {
+        assertPlanned();
+        if (reminder != null && dueAt != null && reminder.isAfter(dueAt)) {
+            throw new DomainException("El recordatorio no puede ser posterior al vencimiento");
+        }
+        if (!java.util.Objects.equals(this.reminderAt, reminder)) {
+            this.reminderAt = reminder;
+            this.reminderDismissedAt = null;
+        }
+    }
+
+    public boolean hasActiveReminder(Instant now) {
+        return status.isOpen() && reminderAt != null && reminderDismissedAt == null && !reminderAt.isAfter(now);
+    }
+
+    public void dismissReminder(Instant now) {
+        assertPlanned();
+        if (!hasActiveReminder(now)) {
+            throw new DomainException("La actividad no tiene un recordatorio activo");
+        }
+        this.reminderDismissedAt = now;
     }
 
     public void complete(Instant when, String completionNotes) {
@@ -135,6 +184,14 @@ public class CrmActivity {
 
     public Instant getDueAt() {
         return dueAt;
+    }
+
+    public Instant getReminderAt() {
+        return reminderAt;
+    }
+
+    public Instant getReminderDismissedAt() {
+        return reminderDismissedAt;
     }
 
     public Instant getCreatedAt() {

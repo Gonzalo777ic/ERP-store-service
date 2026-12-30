@@ -2,6 +2,9 @@ package com.valeerp.sales.client;
 
 import com.valeerp.partner.LocalPriceListRef;
 import com.valeerp.partner.LocalPriceListRefRepository;
+import com.valeerp.partner.PartnerCustomerData;
+import com.valeerp.partner.PartnerCustomerImporter;
+import com.valeerp.partner.PartnerRepository;
 import com.valeerp.partner.PaymentTerm;
 import com.valeerp.partner.PaymentTermRepository;
 import com.valeerp.sales.client.SalesClientSeedData.ClientDef;
@@ -36,12 +39,21 @@ public class SalesClientDemoSeeder implements ApplicationRunner {
     private final SalesClientRepository clientRepository;
     private final PaymentTermRepository paymentTermRepository;
     private final LocalPriceListRefRepository priceListRefRepository;
+    private final PartnerCustomerImporter importer;
+    private final PartnerRepository partnerRepository;
+    private final SalesClientProjection projection;
 
     public SalesClientDemoSeeder(ClientSectorRepository sectorRepository,
                                  ClientSubsectorRepository subsectorRepository,
                                  SalesClientRepository clientRepository,
                                  PaymentTermRepository paymentTermRepository,
-                                 LocalPriceListRefRepository priceListRefRepository) {
+                                 LocalPriceListRefRepository priceListRefRepository,
+                                 PartnerCustomerImporter importer,
+                                 PartnerRepository partnerRepository,
+                                 SalesClientProjection projection) {
+        this.importer = importer;
+        this.partnerRepository = partnerRepository;
+        this.projection = projection;
         this.sectorRepository = sectorRepository;
         this.subsectorRepository = subsectorRepository;
         this.clientRepository = clientRepository;
@@ -73,7 +85,7 @@ public class SalesClientDemoSeeder implements ApplicationRunner {
                 log.warn("Cliente {} omitido: faltan refs sector/sub/lista/pago", def.documentNumber());
                 continue;
             }
-            clientRepository.save(SalesClient.register(new SalesClientWrite(
+            Long partnerId = importer.importCommercial(new PartnerCustomerData(
                     def.countryCode(),
                     def.documentKind(),
                     def.documentNumber(),
@@ -98,7 +110,8 @@ public class SalesClientDemoSeeder implements ApplicationRunner {
                     def.apartment(),
                     def.district(),
                     def.observations()
-            )));
+            ), null, null);
+            partnerRepository.findById(partnerId).ifPresent(projection::sync);
             created++;
         }
         log.info("SalesClientDemoSeeder: sectores={}, subsectores={}, clientes nuevos={}",
